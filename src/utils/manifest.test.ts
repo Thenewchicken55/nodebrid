@@ -6,6 +6,7 @@ import { MeineCloud } from '../source/MeineCloud';
 import { StreamKiste } from '../source/StreamKiste';
 import { VerHdLink } from '../source/VerHdLink';
 import { VixSrc } from '../source/VixSrc';
+import { CATALOGS } from './catalog';
 import { FetcherMock } from './FetcherMock';
 import { buildManifest } from './manifest';
 
@@ -71,6 +72,24 @@ describe('buildManifest', () => {
     const manifest = buildManifest([], extractors, { disableExtractor_doodstream: 'on' });
 
     expect(manifest.config).toMatchSnapshot();
+  });
+
+  test('exposes catalogs with search and skip extras', () => {
+    const manifest = buildManifest([], [], {});
+
+    expect(manifest.catalogs).toHaveLength(CATALOGS.length);
+    expect(manifest.catalogs?.find(catalog => catalog.id === 'nodebrid-trending-movies')).toStrictEqual({
+      type: 'movie',
+      id: 'nodebrid-trending-movies',
+      name: 'Trending Movies',
+      extra: [{ name: 'skip' }],
+    });
+    expect(manifest.catalogs?.find(catalog => catalog.id === 'nodebrid-search-series')).toStrictEqual({
+      type: 'series',
+      id: 'nodebrid-search-series',
+      name: 'Search Series',
+      extra: [{ name: 'search', isRequired: true }, { name: 'skip' }],
+    });
   });
 
   test('has checked excludeResolution_2160p', () => {
