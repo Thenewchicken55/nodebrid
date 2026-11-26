@@ -2,6 +2,25 @@ import { Manifest, ManifestConfig } from 'stremio-addon-sdk';
 
 export type NonEmptyArray<T> = [T, ...T[]];
 
+export type CatalogType = 'movie' | 'series';
+
+export type CatalogList = 'trending' | 'popular' | 'top_rated' | 'search';
+
+export interface TmdbListItem {
+  id: number;
+  title?: string;
+  name?: string;
+  original_title?: string;
+  original_name?: string;
+  release_date?: string;
+  first_air_date?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  overview?: string;
+  vote_average?: number;
+  genre_ids?: number[];
+}
+
 export interface Context {
   hostUrl: URL;
   id: string;

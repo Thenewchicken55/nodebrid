@@ -1,6 +1,7 @@
 import { Extractor } from '../extractor';
 import { Source } from '../source';
 import { Config, CountryCode, CustomManifest } from '../types';
+import { CATALOGS } from './catalog';
 import {
   disableExtractorConfigKey,
   excludeResolutionConfigKey,
@@ -26,7 +27,14 @@ export const buildManifest = (sources: Source[], extractors: Extractor[], config
       'movie',
       'series',
     ],
-    catalogs: [],
+    catalogs: CATALOGS.map(catalog => ({
+      type: catalog.type,
+      id: catalog.id,
+      name: catalog.name,
+      extra: catalog.list === 'search'
+        ? [{ name: 'search', isRequired: true }, { name: 'skip' }]
+        : [{ name: 'skip' }],
+    })),
     idPrefixes: ['tmdb:', 'tt'],
     logo: 'https://emojiapi.dev/api/v1/clapper_board/256.png',
     behaviorHints: {

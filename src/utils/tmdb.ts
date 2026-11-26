@@ -1,6 +1,6 @@
 import { Mutex } from 'async-mutex';
 import { NotFoundError } from '../error';
-import { Context } from '../types';
+import { CatalogList, CatalogType, Context, TmdbListItem } from '../types';
 import { envGetRequired } from './env';
 import { CustomRequestConfig, Fetcher } from './Fetcher';
 import { ImdbId, TmdbId } from './id';
@@ -16,6 +16,10 @@ interface FindResponsePartial {
 
 interface ExternalIdsResponsePartial {
   imdb_id: string;
+}
+
+interface ListResponsePartial {
+  results: TmdbListItem[];
 }
 
 interface MovieDetailsResponsePartial {
@@ -113,6 +117,36 @@ const getTmdbMovieDetails = async (ctx: Context, fetcher: Fetcher, tmdbId: TmdbI
 
 const getTmdbTvDetails = async (ctx: Context, fetcher: Fetcher, tmdbId: TmdbId, language?: string): Promise<TvDetailsResponsePartial> => {
   return await tmdbFetch(ctx, fetcher, `/tv/${tmdbId.id}`, { language }) as TvDetailsResponsePartial;
+};
+
+const tmdbKind = (type: CatalogType): string => type === 'series' ? 'tv' : 'movie';
+
+export const getTmdbCatalogPage = async (ctx: Context, fetcher: Fetcher, type: CatalogType, list: Exclude<CatalogList, 'search'>, page: number): Promise<TmdbListItem[]> => {
+  const kind = tmdbKind(type);
+  const path = list === 'trending' ? `/trending/${kind}/week` : `/${kind}/${list}`;
+  const response = await tmdbFetch(ctx, fetcher, path, { page: `${page}` }) as ListResponsePartial;
+
+  return response.results;
+};
+
+export const searchTmdbPage = async (ctx: Context, fetcher: Fetcher, type: CatalogType, query: string, page: number): Promise<TmdbListItem[]> => {
+  const response = await tmdbFetch(ctx, fetcher, `/search/${tmdbKind(type)}`, { query, page: `${page}` }) as ListResponsePartial;
+
+  return response.results;
+};
+
+const imdbIdCache = new Map<number, string | undefined>();
+export const findImdbId = async (ctx: Context, fetcher: Fetcher, type: CatalogType, tmdbId: number): Promise<string | undefined> => {
+  if (imdbIdCache.has(tmdbId)) {
+    return imdbIdCache.get(tmdbId);
+  }
+
+  const response = await tmdbFetch(ctx, fetcher, `/${tmdbKind(type)}/${tmdbId}/external_ids`) as ExternalIdsResponsePartial;
+  const imdbId = response.imdb_id || undefined;
+
+  imdbIdCache.set(tmdbId, imdbId);
+
+  return imdbId;
 };
 
 export const getTmdbNameAndYear = async (ctx: Context, fetcher: Fetcher, tmdbId: TmdbId, language?: string): Promise<[string, number, string]> => {

@@ -7,7 +7,96 @@ exports[`buildManifest default manifest 1`] = `
     "configurationRequired": false,
     "p2p": false,
   },
-  "catalogs": [],
+  "catalogs": [
+    {
+      "extra": [
+        {
+          "name": "skip",
+        },
+      ],
+      "id": "nodebrid-trending-movies",
+      "name": "Trending Movies",
+      "type": "movie",
+    },
+    {
+      "extra": [
+        {
+          "name": "skip",
+        },
+      ],
+      "id": "nodebrid-popular-movies",
+      "name": "Popular Movies",
+      "type": "movie",
+    },
+    {
+      "extra": [
+        {
+          "name": "skip",
+        },
+      ],
+      "id": "nodebrid-top-rated-movies",
+      "name": "Top Rated Movies",
+      "type": "movie",
+    },
+    {
+      "extra": [
+        {
+          "name": "skip",
+        },
+      ],
+      "id": "nodebrid-trending-series",
+      "name": "Trending Series",
+      "type": "series",
+    },
+    {
+      "extra": [
+        {
+          "name": "skip",
+        },
+      ],
+      "id": "nodebrid-popular-series",
+      "name": "Popular Series",
+      "type": "series",
+    },
+    {
+      "extra": [
+        {
+          "name": "skip",
+        },
+      ],
+      "id": "nodebrid-top-rated-series",
+      "name": "Top Rated Series",
+      "type": "series",
+    },
+    {
+      "extra": [
+        {
+          "isRequired": true,
+          "name": "search",
+        },
+        {
+          "name": "skip",
+        },
+      ],
+      "id": "nodebrid-search-movies",
+      "name": "Search Movies",
+      "type": "movie",
+    },
+    {
+      "extra": [
+        {
+          "isRequired": true,
+          "name": "search",
+        },
+        {
+          "name": "skip",
+        },
+      ],
+      "id": "nodebrid-search-series",
+      "name": "Search Series",
+      "type": "series",
+    },
+  ],
   "config": [
     {
       "key": "multi",

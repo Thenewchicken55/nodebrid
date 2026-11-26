@@ -1,7 +1,7 @@
 import { createTestContext } from '../test';
 import { FetcherMock } from './FetcherMock';
 import { ImdbId, TmdbId } from './id';
-import { getImdbIdFromTmdbId, getTmdbIdFromImdbId } from './tmdb';
+import { findImdbId, getImdbIdFromTmdbId, getTmdbCatalogPage, getTmdbIdFromImdbId, searchTmdbPage } from './tmdb';
 
 const fetcher = new FetcherMock(`${__dirname}/__fixtures__/tmdb`);
 const ctx = createTestContext();
@@ -54,6 +54,90 @@ describe('getTmdbIdFromImdbId', () => {
 
   test('Monster: The Ed Gein Story (2025)', async () => {
     expect(await getTmdbIdFromImdbId(ctx, fetcher, new ImdbId('tt13207736', 3, 2))).toStrictEqual(new TmdbId(286801, 1, 2));
+  });
+});
+
+describe('catalog pages', () => {
+  const pageFetcher = new FetcherMock('/dev/null');
+
+  const mockResponse = (response: unknown): jest.SpyInstance => jest.spyOn(pageFetcher, 'json').mockResolvedValue(response);
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('loads a trending movie page', async () => {
+    const json = mockResponse({ results: [{ id: 693134, title: 'Dune: Part Two' }] });
+
+    const items = await getTmdbCatalogPage(ctx, pageFetcher, 'movie', 'trending', 2);
+
+    expect(items).toStrictEqual([{ id: 693134, title: 'Dune: Part Two' }]);
+
+    const url = json.mock.calls[0]?.[1] as URL;
+    expect(url.pathname).toBe('/3/trending/movie/week');
+    expect(url.searchParams.get('page')).toBe('2');
+  });
+
+  test('loads a popular series page', async () => {
+    const json = mockResponse({ results: [] });
+
+    expect(await getTmdbCatalogPage(ctx, pageFetcher, 'series', 'popular', 1)).toStrictEqual([]);
+
+    const url = json.mock.calls[0]?.[1] as URL;
+    expect(url.pathname).toBe('/3/tv/popular');
+  });
+
+  test('loads a top rated movie page', async () => {
+    const json = mockResponse({ results: [] });
+
+    await getTmdbCatalogPage(ctx, pageFetcher, 'movie', 'top_rated', 1);
+
+    expect((json.mock.calls[0]?.[1] as URL).pathname).toBe('/3/movie/top_rated');
+  });
+
+  test('searches movies', async () => {
+    const json = mockResponse({ results: [{ id: 1, title: 'Dune' }] });
+
+    const items = await searchTmdbPage(ctx, pageFetcher, 'movie', 'dune', 3);
+
+    expect(items).toStrictEqual([{ id: 1, title: 'Dune' }]);
+
+    const url = json.mock.calls[0]?.[1] as URL;
+    expect(url.pathname).toBe('/3/search/movie');
+    expect(url.searchParams.get('query')).toBe('dune');
+    expect(url.searchParams.get('page')).toBe('3');
+  });
+
+  test('searches series', async () => {
+    const json = mockResponse({ results: [] });
+
+    await searchTmdbPage(ctx, pageFetcher, 'series', 'lost', 1);
+
+    expect((json.mock.calls[0]?.[1] as URL).pathname).toBe('/3/search/tv');
+  });
+
+  test('finds the IMDb ID of a series', async () => {
+    const json = mockResponse({ imdb_id: 'tt0944947' });
+
+    expect(await findImdbId(ctx, pageFetcher, 'series', 1399)).toBe('tt0944947');
+
+    expect((json.mock.calls[0]?.[1] as URL).pathname).toBe('/3/tv/1399/external_ids');
+  });
+
+  test('returns undefined without an IMDb ID', async () => {
+    mockResponse({ imdb_id: '' });
+
+    expect(await findImdbId(ctx, pageFetcher, 'movie', 555001)).toBeUndefined();
+  });
+
+  test('caches IMDb IDs', async () => {
+    const json = mockResponse({ imdb_id: 'tt5550002' });
+
+    expect(await findImdbId(ctx, pageFetcher, 'movie', 555002)).toBe('tt5550002');
+    expect(await findImdbId(ctx, pageFetcher, 'movie', 555002)).toBe('tt5550002');
+
+    expect(json).toHaveBeenCalledTimes(1);
+    expect((json.mock.calls[0]?.[1] as URL).pathname).toBe('/3/movie/555002/external_ids');
   });
 });
 
