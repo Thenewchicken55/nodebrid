@@ -53,11 +53,15 @@ export class StreamResolver {
 
     const handleSource = async (source: Source, countUrlResultsByCountryCode: boolean) => {
       try {
-                const sourceResults = await source.handle(ctx, type, id);
+        const sourceResults = await source.handle(ctx, type, id);
         const sourceUrlResults = await Promise.all(
-          sourceResults.map(({ url, meta, resolved }) => resolved
-            ? this.buildResolvedUrlResult(source, url, resolved, meta)
-            : this.extractorRegistry.handle(ctx, url, { sourceLabel: source.label, sourceId: source.id, priority: source.priority, ...meta }, true)),
+          sourceResults.map(({ url, meta, resolved }) => {
+            if (resolved) {
+              return this.buildResolvedUrlResult(source, url, resolved, meta);
+            }
+
+            return this.extractorRegistry.handle(ctx, url, { sourceLabel: source.label, sourceId: source.id, priority: source.priority, ...meta }, true);
+          }),
         );
 
         for (const urlResult of sourceUrlResults.flat()) {

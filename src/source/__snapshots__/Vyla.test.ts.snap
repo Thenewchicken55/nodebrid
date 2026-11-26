@@ -1,0 +1,69 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`Vyla returns HLS stream with quality and playback headers 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "resolved": {
+      "format": "hls",
+      "height": 1080,
+      "label": "Vidlink",
+      "requestHeaders": {
+        "Referer": "https://vidlink.pro/",
+      },
+    },
+    "url": "https://cdn.example.com/master.m3u8",
+  },
+]
+`;
+
+exports[`Vyla returns MP4 stream without extra hints 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "resolved": {
+      "format": "mp4",
+      "label": "Vidlink",
+    },
+    "url": "https://cdn.example.com/movie.mp4",
+  },
+]
+`;
+
+exports[`Vyla returns every URL of a multi URL provider 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "resolved": {
+      "format": "hls",
+      "height": 720,
+      "label": "Vidlink",
+    },
+    "url": "https://cdn.example.com/720p.m3u8",
+  },
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "resolved": {
+      "format": "hls",
+      "label": "Vidlink",
+    },
+    "url": "https://cdn.example.com/master.m3u8",
+  },
+]
+`;

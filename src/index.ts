@@ -13,6 +13,7 @@ import { createSources, Source } from './source';
 import { HomeCine } from './source/HomeCine';
 import { MeineCloud } from './source/MeineCloud';
 import { MostraGuarda } from './source/MostraGuarda';
+import { createVylaSources } from './source/Vyla';
 import { clearCache, contextFromRequestAndResponse, envGet, envIsProd, Fetcher, StreamResolver } from './utils';
 
 if (envIsProd()) {
@@ -50,6 +51,17 @@ const fetcher = new Fetcher(cachedAxios, logger);
 
 const sources = createSources(fetcher);
 const extractors = createExtractors(fetcher);
+
+// the Vyla pack is ESM-only, so it is loaded asynchronously and added to the shared source list
+void createVylaSources(fetcher)
+  .then((vylaSources) => {
+    sources.push(...vylaSources);
+
+    if (vylaSources.length) {
+      logger.info(`Enabled ${vylaSources.length} Vyla provider(s): ${vylaSources.map(source => source.label).join(', ')}`);
+    }
+  })
+  .catch((error: unknown) => logger.warn(`Could not load the Vyla provider pack: ${error}`));
 
 const addon = express();
 addon.set('trust proxy', true);
@@ -112,13 +124,13 @@ let lastLiveProbeRequestsTimestamp = 0;
 addon.get('/live', async (req: Request, res: Response) => {
   const ctx = contextFromRequestAndResponse(req, res);
 
-  const sources: Source[] = [
+  const probeSources: Source[] = [
     new HomeCine(fetcher),
     new MeineCloud(fetcher),
     new MostraGuarda(fetcher),
   ];
   const hrefs = [
-    ...sources.map(source => source.baseUrl),
+    ...probeSources.map(source => source.baseUrl),
     'https://cloudnestra.com',
   ];
 
@@ -157,7 +169,7 @@ addon.get('/live', async (req: Request, res: Response) => {
     // TODO: fail health check and try to get a clean IP if infra is ready
     logger.warn('IP might be not clean and leading to blocking.', ctx);
     res.json({ status: 'ok', details });
-  } else if (errorCount === sources.length) {
+  } else if (errorCount === probeSources.length) {
     res.status(503).json({ status: 'error', details });
   } else {
     res.json({ status: 'ok', ipStatus: 'ok', details });
