@@ -202,6 +202,52 @@ exports[`resolve keeps fallback sources if needed 1`] = `
 ]
 `;
 
+exports[`resolve passes through pre-resolved source results 1`] = `
+[
+  {
+    "behaviorHints": {
+      "bingeGroup": "nodebrid-mockresolved1-undefined-multi",
+      "notWebReady": true,
+      "proxyHeaders": {
+        "request": {
+          "Referer": "https://example.com/",
+        },
+      },
+    },
+    "name": "NoDebrid 🌐 1080p",
+    "title": "🔗 MockResolved1",
+    "url": "https://cdn.example.com/hls/master.m3u8",
+  },
+  {
+    "behaviorHints": {
+      "bingeGroup": "nodebrid-mockresolved2-undefined-multi",
+    },
+    "name": "NoDebrid 🌐",
+    "title": "🔗 MockResolved2",
+    "url": "https://cdn.example.com/video.mp4",
+  },
+]
+`;
+
+exports[`resolve passes through pre-resolved source results 2`] = `
+[
+  {
+    "behaviorHints": {
+      "bingeGroup": "nodebrid-mockresolved1-undefined-multi",
+      "notWebReady": true,
+      "proxyHeaders": {
+        "request": {
+          "Referer": "https://example.com/",
+        },
+      },
+    },
+    "name": "NoDebrid 🌐 1080p",
+    "title": "🔗 MockResolved1",
+    "url": "https://cdn.example.com/hls/master.m3u8",
+  },
+]
+`;
+
 exports[`resolve returns empty array if no source found anything 1`] = `
 {
   "streams": [],

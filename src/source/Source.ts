@@ -1,12 +1,21 @@
 import { Cacheable, CacheableMemory, Keyv } from 'cacheable';
 import { ContentType } from 'stremio-addon-sdk';
 import { NotFoundError } from '../error';
-import { Context, CountryCode, Meta } from '../types';
+import { Context, CountryCode, Format, Meta } from '../types';
 import { createKeyvSqlite, Id } from '../utils';
+
+export interface ResolvedStream {
+  format: Format;
+  label: string;
+  height?: number;
+  requestHeaders?: Record<string, string>;
+}
 
 export interface SourceResult {
   url: URL;
   meta: Meta;
+  // url is already playable, no extractor is needed for this result
+  resolved?: ResolvedStream;
 }
 
 const sourceResultCache = new Cacheable({

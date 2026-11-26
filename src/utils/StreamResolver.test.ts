@@ -288,6 +288,57 @@ describe('resolve', () => {
     expect(streamsWithShowErrors).toMatchSnapshot();
   });
 
+  test('passes through pre-resolved source results', async () => {
+    class MockResolvedSource extends Source {
+      public readonly id: string;
+
+      public readonly label: string;
+
+      public readonly contentTypes: ContentType[] = ['movie'];
+
+      public readonly countryCodes: CountryCode[] = [CountryCode.multi];
+
+      public readonly baseUrl = 'https://example.com';
+
+      private readonly result: SourceResult;
+
+      public constructor(id: string, label: string, result: SourceResult) {
+        super();
+
+        this.id = id;
+        this.label = label;
+        this.result = result;
+      }
+
+      public readonly handleInternal = async (): Promise<SourceResult[]> => [this.result];
+    }
+
+    const sourceWithHints = new MockResolvedSource('mockresolved1', 'MockResolved1', {
+      url: new URL('https://cdn.example.com/hls/master.m3u8'),
+      meta: { countryCodes: [CountryCode.multi] },
+      resolved: {
+        format: Format.hls,
+        label: 'MockResolved1',
+        height: 1080,
+        requestHeaders: { Referer: 'https://example.com/' },
+      },
+    });
+    const sourceWithoutHints = new MockResolvedSource('mockresolved2', 'MockResolved2', {
+      url: new URL('https://cdn.example.com/video.mp4'),
+      meta: { countryCodes: [CountryCode.multi] },
+      resolved: { format: Format.mp4, label: 'MockResolved2' },
+    });
+
+    const streamResolver = new StreamResolver(logger, new ExtractorRegistry(logger, [new RgShowsExtractor(fetcher)]));
+
+    const streams = await streamResolver.resolve(createTestContext({ multi: 'on' }), [sourceWithHints, sourceWithoutHints], 'movie', new ImdbId('tt11655566', undefined, undefined));
+    expect(streams.streams).toMatchSnapshot();
+
+    // second call is served from the source result cache
+    const cachedStreams = await streamResolver.resolve(createTestContext({ multi: 'on' }), [sourceWithHints], 'movie', new ImdbId('tt11655566', undefined, undefined));
+    expect(cachedStreams.streams).toMatchSnapshot();
+  });
+
   test('ignores not found errors', async () => {
     class MockSource extends Source {
       public readonly id = 'mocksource';

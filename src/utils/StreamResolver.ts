@@ -4,8 +4,8 @@ import { ContentType, Stream } from 'stremio-addon-sdk';
 import winston from 'winston';
 import { logErrorAndReturnNiceString } from '../error';
 import { ExtractorRegistry } from '../extractor';
-import { Source } from '../source';
-import { Context, CountryCode, Format, UrlResult } from '../types';
+import { ResolvedStream, Source } from '../source';
+import { Context, CountryCode, Format, Meta, UrlResult } from '../types';
 import { isResolutionExcluded, showErrors, showExternalUrls } from './config';
 import { envGetAppName } from './env';
 import { Id } from './id';
@@ -53,9 +53,11 @@ export class StreamResolver {
 
     const handleSource = async (source: Source, countUrlResultsByCountryCode: boolean) => {
       try {
-        const sourceResults = await source.handle(ctx, type, id);
+                const sourceResults = await source.handle(ctx, type, id);
         const sourceUrlResults = await Promise.all(
-          sourceResults.map(({ url, meta }) => this.extractorRegistry.handle(ctx, url, { sourceLabel: source.label, sourceId: source.id, priority: source.priority, ...meta }, true)),
+          sourceResults.map(({ url, meta, resolved }) => resolved
+            ? this.buildResolvedUrlResult(source, url, resolved, meta)
+            : this.extractorRegistry.handle(ctx, url, { sourceLabel: source.label, sourceId: source.id, priority: source.priority, ...meta }, true)),
         );
 
         for (const urlResult of sourceUrlResults.flat()) {
@@ -169,6 +171,24 @@ export class StreamResolver {
     return {
       streams,
       ...(ttl && { ttl }),
+    };
+  };
+
+  // sources like Vyla resolve to a playable URL themselves, so no extractor is involved
+  private buildResolvedUrlResult(source: Source, url: URL, resolved: ResolvedStream, meta: Meta): UrlResult {
+    return {
+      url,
+      format: resolved.format,
+      label: resolved.label,
+      ttl: source.ttl,
+      meta: {
+        sourceLabel: source.label,
+        sourceId: source.id,
+        priority: source.priority,
+        ...meta,
+        ...(resolved.height !== undefined && { height: resolved.height }),
+      },
+      ...(resolved.requestHeaders !== undefined && { requestHeaders: resolved.requestHeaders }),
     };
   };
 
