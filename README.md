@@ -1,117 +1,125 @@
-# WebStreamr
+# NoDebrid
 
-[![Tests](https://github.com/webstreamr/webstreamr/actions/workflows/tests.yml/badge.svg)](https://github.com/webstreamr/webstreamr/actions/workflows/tests.yml)
-[![GitHub release](https://img.shields.io/github/v/release/webstreamr/webstreamr)](https://github.com/webstreamr/webstreamr/releases)
-![GitHub License](https://img.shields.io/github/license/webstreamr/webstreamr)
+A [Stremio](https://www.stremio.com/) add-on that streams movies and series **directly from public streaming websites**.
+No Debrid account, no TorBox, no P2P: it scrapes the sites, resolves the file hosters and returns playable HTTP/HLS
+URLs plus a browsable catalog.
 
-[Stremio](https://www.stremio.com/) add-on which provides HTTP URLs from streaming websites.
+It is a fork of [WebStreamr](https://github.com/webstreamr/webstreamr) (MIT), which already ships a solid scraping
+core: 20 site sources, 20+ file-hoster extractors, caching, proxy support, fixtures and tests.
 
-HTTP streams have limitations.
-For a better experience, I'd advise using a Debrid service and WebStreamr as fallback.
-[TorBox](https://torbox.app/subscription?referral=f22eb00d-27ce-4e20-85fc-68da3d018b99) is working very well.
+## Features
 
-## Public instance
+- **Direct HTTP/HLS playback** from streaming sites and file hosters (`vidlink`, `vidzee`, `vixsrc`, `vidsrc`,
+  `4KHDHub`, `HubCloud`, `FileMoon`, `Mixdrop`, `Streamtape`, `VOE`, …)
+- **Optional Vyla provider pack** (`@vyla-entertainment/sdk`): 70+ provider keys such as `netmirror`, `showbox`,
+  `vidapi`, `vidbolt`, `kisskh`
+- **Catalogs and search** powered by TMDB: Trending / Popular / Top Rated for movies and series, plus search inside
+  Stremio's Discover page
+- Works with `tt…` (Cinemeta) and `tmdb:…` IDs
+- Per-source and per-extractor toggles, resolution filters, error display
+- Referer/Origin header injection for CDNs that refuse direct playback
+- SQLite caching, optional outbound proxies and FlareSolverr support
+- Optional [MediaFlow Proxy](https://github.com/mhdzumair/mediaflow-proxy/) for hosters that lock streams to an IP
 
-A public instance is available at https://webstreamr.hayd.uk. Hosting infrastructure for this instance is donated by [ElfHosted](https://elfhosted.com), and independently maintained by [Hayduk](https://hayd.uk).
+## Requirements
 
-## Known issues / limitations
+- Node.js **22 or newer** (Docker image uses Node 24)
+- A free TMDB **API Read Access Token**: <https://www.themoviedb.org/settings/api>
+  (no token means no titles, no catalogs and no streams, because every source lookup starts from a TMDB ID)
 
-- PixelServer / pixeldrain has a daily limit of 6 GB per IP: https://pixeldrain.dev
-- Dropload and SuperVideo on Android do not work because Stremio does not use the `Referer` header properly via HLS playlists: https://github.com/Stremio/stremio-bugs/issues/2389, maybe https://github.com/Stremio/stremio-bugs/issues/1579
-- MediaFlow proxy has to be used in an inefficient way because Stremio on Android or its players cannot deal with HLS playlist with redirects: https://github.com/Stremio/stremio-bugs/issues/1574
-- FlareSolverr cookies cannot be used because Cloudflare does techniques like TLS fingerprinting most likely. But FlareSolverr uses a session per host and should be quick.
-- VidSrc works but rate limits heavily and is therefore only queried as fallback if nothing else is found.
-- RgShows detects shared usage and blocks IPs. It therefore only works on private instances.
-
-## MediaFlow Proxy
-
-[MediaFlow Proxy](https://github.com/mhdzumair/mediaflow-proxy/) can be added when configuration the add-on to gain access to a couple of more file hosters.
-It depends highly on the language / source used if that unlocks more streams or not.
-
-MediaFlow proxy is needed because some hosters ip-lock streams and the add-on does not run on the same device that will stream the video.
-
-The following hosters can be used only with MediaFlow Proxy:
-
-- Fastream
-- FileLions
-- FileMoon
-- LuluStream
-- Mixdrop
-- Streamtape
-- VOE
-
-MediaFlow proxy can either be self-hosted or acquired via bundle from [ElfHosted](https://docs.elfhosted.com/app/mediaflow-proxy/).
-
-## Hosting
-
-Don't want to use the public instance, or concerned about reliability during periods of high use? It's open-source, you can host it yourself!
-
-### ElfHosted (easy mode)
-
-Self-hosting to stressful? ElfHosted offer [ready-to-go, turn-key WebStreamr instances](https://store.elfhosted.com/product/webstreamr/) with $1, 7-day trials. Additionally, 33% of your subscription directly supports your developer! ❤️
-
-(*ElfHosted also offer advanced private hosting of the [top Stremio Addons](https://store.elfhosted.com/product-category/stremio-addons/elf/webstreamr/), as well as [turn-key bundles providing streaming from RealDebrid with Plex, Emby, or Jellyfin](https://store.elfhosted.com/product-category/streaming-bundles/elf/webstreamr/)*)
-
-### Self-Hosting
-
-You can run the latest WebStreamr via Docker. E.g.
+## Run locally
 
 ```shell
- docker run \
-    --detach=true \
-    --name webstreamr \
-    --rm \
-    --pull always \
-    --publish 51546:51546 \
-    --env TMDB_ACCESS_TOKEN="YOUR_TOKEN" \
-    --volume /tmp:/tmp \
-    webstreamr/webstreamr
+npm install
+cp .env.example .env          # set TMDB_ACCESS_TOKEN
+npm run build
+node --env-file=.env dist/index.js
 ```
 
-### Environment variables
+Then open <http://127.0.0.1:51546/configure>, pick your languages/sources and press **Install**.
+The manifest URL is `http://127.0.0.1:51546/manifest.json`.
 
-#### `CACHE_DIR`
+For development use `npm run dev` (nodemon + ts-node) with the same env file.
 
-Optional. Directory for persistent caches using SQLite files. Default: OS tmp dir.
+### Docker
 
-#### `CONFIGURATION_DESCRIPTION`
+```shell
+docker build -t nodebrid .
+docker run --rm -p 51546:51546 --env-file .env --name nodebrid nodebrid
+```
 
-Optional. To customize the description shown on the configuration page.
+## Install in Stremio
 
-#### `DISABLED_EXTRACTORS`
+1. Open the configuration page of your instance, e.g. `http://127.0.0.1:51546/configure`.
+2. Enable the languages and sources you want, optionally add a MediaFlow Proxy URL.
+3. Click **Install**. The config is encoded into the manifest URL, so you can also paste
+   `http://127.0.0.1:51546/<config>/manifest.json` into Stremio's add-on search.
 
-Optional. Comma separated list of extractors which should be disabled. E.g. `doodstream,vidsrc`
+Add the add-on to the same Stremio account on every device you want to use it on.
 
-#### `DISABLED_SOURCES`
+## Catalogs
 
-Optional. Comma separated list of sources which should be disabled. E.g. `frembed,vidsrc`
+| Catalog | Type | TMDB list |
+| --- | --- | --- |
+| Trending Movies | movie | `/trending/movie/week` |
+| Popular Movies | movie | `/movie/popular` |
+| Top Rated Movies | movie | `/movie/top_rated` |
+| Trending Series | series | `/trending/tv/week` |
+| Popular Series | series | `/tv/popular` |
+| Top Rated Series | series | `/tv/top_rated` |
+| Search Movies / Search Series | movie / series | `/search/movie`, `/search/tv` |
 
-#### `FLARESOLVERR_ENDPOINT`
+Catalog items use IMDb IDs, so Stremio's built-in Cinemeta add-on supplies the detail pages, seasons and episodes.
+Streams are then requested from this add-on for those IDs.
 
-Optional. If domains show Cloudflare challenges, FlareSolverr can be used to work around them. E.g. `http://flaresolverr:8191`
-Proxy configuration is passed-through and only a single session is used to save resources. Byparr is not supported.
+## Sources
 
-#### `MANIFEST_ID`
+Native sources: `4KHDHub`, `HDHub4u`, `VixSrc`, `VidSrc`, `RgShows`, `Kokoshka`, `CineHDPlus`, `Cuevana`, `HomeCine`,
+`VerHdLink`, `Einschalten`, `KinoGer`, `MegaKino`, `MeineCloud`, `StreamKiste`, `Frembed`, `FrenchCloud`, `Movix`,
+`Eurostreaming`, `MostraGuarda`.
 
-Optional. Add-on manifest ID. Default: `webstreamr`
+Native extractors: `DoodStream`, `Dropload`, `Fastream`, `FileLions`, `FileMoon`, `Fsst`, `HubCloud`, `HubDrive`,
+`KinoGer`, `LuluStream`, `Mixdrop`, `RgShows`, `SaveFiles`, `StreamEmbed`, `Streamtape`, `SuperVideo`, `Uqload`,
+`Vidora`, `VidSrc`, `VixSrc`, `VOE`, `YouTube`.
 
-#### `MANIFEST_NAME`
+The Vyla pack adds the providers from `@vyla-entertainment/sdk`. Its defaults are `vidlink`, `vidzee`, `netmirror`,
+`showbox` and `vidapi`; set `VYLA_PROVIDERS` to any comma separated list of keys the SDK reports, or
+`VYLA_ENABLED=off` to disable the pack. It needs its own TMDB **API key (v3)** in `VYLA_TMDB_API_KEY`, not the read
+token used by the rest of the addon.
 
-Optional. Add-on manifest name. Default: `WebStreamr`
+## Configuration
 
-#### `PORT`
+All configuration is environment based. See [`.env.example`](.env.example) for the full list, including `PORT`,
+`CACHE_DIR`, `MANIFEST_NAME`, `MANIFEST_ID`, `DISABLED_SOURCES`, `DISABLED_EXTRACTORS`, `PROXY_CONFIG`,
+`FLARESOLVERR_ENDPOINT` and `CONFIGURATION_DESCRIPTION`.
 
-Optional. Port of the node web server. Default: `51546`
+Per-user options (languages, source toggles, resolution filters, MediaFlow Proxy) are set on the `/configure` page and
+stored in the manifest URL.
 
-#### `PROXY_CONFIG`
+## Known limitations
 
-Optional. Proxies which should be used based on domain. Supports minimatch. E.g. `dood.to:http://USERNAME:PASSWORD@IP:PORT,*:socks5://172.17.0.1:1080` would use an http proxy for dood.to and a socks5 proxy for all other domains.
+- HTTP streams are less reliable than Debrid: sites change domains, add anti-bot checks or rate limit IPs.
+  Everything is cached, but individual sources will occasionally return nothing.
+- Some hosters need a `Referer` header that Stremio's Android player drops for HLS playlists
+  ([stremio-bugs#2389](https://github.com/Stremio/stremio-bugs/issues/2389)). The addon sends `proxyHeaders` anyway,
+  and MediaFlow Proxy is the workaround.
+- VOE, Mixdrop, Streamtape and friends often IP-lock streams, so they only work through MediaFlow Proxy or when the
+  addon runs on the same network as the player.
+- RgShows detects shared IPs and may block public instances.
+- The Vyla pack's provider URLs are tokenised, so they are cached for one hour only.
 
-Some hosters are a bit picky when it comes to IPs. Best case is if you use a residential IP.
-If you can't do that, then I suggest to use a VPN / proxy like Cloudflare WARP.
-DoodStream is not working with WARP.
-Free Webshare proxies seem to work with it.
+## Legal
 
-#### `TMDB_ACCESS_TOKEN`
+This project hosts **no media**. It only collects links that third-party websites publish publicly and hands them to
+your player, the same way a search engine does. Running it is your responsibility: streaming copyrighted content
+without permission may be illegal where you live, and running a public instance can make you liable for what your
+users stream. Use it for content you are allowed to watch, keep it private, and respect the terms of the sites it
+queries. Rights holders can contact the operators of those sites directly.
 
-**Required**. TMDB access token to get information like title and year for content. Use the [API Read Access Token](https://www.themoviedb.org/settings/api).
+## License and credits
+
+MIT, see [LICENSE.txt](LICENSE.txt). Forked from [WebStreamr](https://github.com/webstreamr/webstreamr), Copyright
+(c) 2025 WebStreamr; the upstream commit history is preserved in this repository. See [NOTICE](NOTICE) for details.
+
+`@vyla-entertainment/sdk` is licensed **CC-BY-NC-4.0** (non-commercial). It is an optional dependency and is not
+vendored here.
