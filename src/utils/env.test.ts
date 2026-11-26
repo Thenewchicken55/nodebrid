@@ -1,5 +1,4 @@
-import { Request } from 'express';
-import { envGet, envGetAppId, envGetAppName, envGetRequired, envIsProd, isElfHostedInstance } from './env';
+import { envGet, envGetAppId, envGetAppName, envGetRequired, envIsProd } from './env';
 
 describe('env', () => {
   test('envGet', () => {
@@ -15,18 +14,18 @@ describe('env', () => {
   });
 
   test('envGetAppId', () => {
-    expect(envGetAppId()).toBe('webstreamr');
+    expect(envGetAppId()).toBe('org.nodebrid.addon');
 
-    process.env['MANIFEST_ID'] = 'webstreamr.dev';
-    expect(envGetAppId()).toBe('webstreamr.dev');
+    process.env['MANIFEST_ID'] = 'org.nodebrid.addon.dev';
+    expect(envGetAppId()).toBe('org.nodebrid.addon.dev');
     delete process.env['MANIFEST_ID'];
   });
 
   test('envGetAppName', () => {
-    expect(envGetAppName()).toBe('WebStreamr');
+    expect(envGetAppName()).toBe('NoDebrid');
 
-    process.env['MANIFEST_NAME'] = 'WebStreamr | dev';
-    expect(envGetAppName()).toBe('WebStreamr | dev');
+    process.env['MANIFEST_NAME'] = 'NoDebrid | dev';
+    expect(envGetAppName()).toBe('NoDebrid | dev');
     delete process.env['MANIFEST_NAME'];
   });
 
@@ -37,10 +36,5 @@ describe('env', () => {
     process.env['NODE_ENV'] = 'production';
     expect(envIsProd()).toBeTruthy();
     process.env['NODE_ENV'] = previousNodeEnv;
-  });
-
-  test('isElfHostedInstancce', () => {
-    expect(isElfHostedInstance({ host: 'someuser.elfhosted.com' } as Request)).toBeTruthy();
-    expect(isElfHostedInstance({ host: 'webstreamr.hayd.uk' } as Request)).toBeFalsy();
   });
 });

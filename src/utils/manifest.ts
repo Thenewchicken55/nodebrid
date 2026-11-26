@@ -16,9 +16,9 @@ const typedEntries = <T extends object>(obj: T): [keyof T, T[keyof T]][] => (Obj
 export const buildManifest = (sources: Source[], extractors: Extractor[], config: Config): CustomManifest => {
   const manifest: CustomManifest = {
     id: envGetAppId(),
-    version: '0.69.1', // x-release-please-version
+    version: '1.0.0',
     name: envGetAppName(),
-    description: 'Provides HTTP URLs from streaming websites. Configure add-on for additional languages. Add MediaFlow proxy for more URLs.',
+    description: 'Streams movies and series directly from public streaming websites. No Debrid service, no P2P.\nConfigure the add-on for additional languages and sources.',
     resources: [
       'stream',
     ],
@@ -28,17 +28,13 @@ export const buildManifest = (sources: Source[], extractors: Extractor[], config
     ],
     catalogs: [],
     idPrefixes: ['tmdb:', 'tt'],
-    logo: 'https://emojiapi.dev/api/v1/spider_web/256.png',
+    logo: 'https://emojiapi.dev/api/v1/clapper_board/256.png',
     behaviorHints: {
       p2p: false,
       configurable: true,
       configurationRequired: false,
     },
     config: [],
-    stremioAddonsConfig: {
-      issuer: 'https://stremio-addons.net',
-      signature: 'eyJhbGciOiJkaXIiLCJlbmMiOiJBMTI4Q0JDLUhTMjU2In0..D3-Wl15vxnYltwx8G52rRg.16-0VzsSgTvnv0wampIR8YPZsFhH8-7IgpuqxcUfC2p7kIJtuk8xQzrzqQOLXANEpaH_w7a4JOEpNo8wv28Zo_nMGCLOXgWbyGM3sQ-tfq6DCK3JU0ol6YMC1UDX2z_c.IOLlZyTYx_swutjYSTES0Q',
-    },
   };
 
   sources.sort((sourceA, sourceB) => sourceA.label.localeCompare(sourceB.label));

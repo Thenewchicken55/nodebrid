@@ -11,10 +11,6 @@ export interface Context {
 
 export type CustomManifest = Manifest & {
   config: ManifestConfig[];
-  stremioAddonsConfig: { // needed for add-on claiming on https://stremio-addons.net
-    issuer: string;
-    signature: string;
-  };
 };
 
 export type Config = Partial<Record<CountryCode | 'showErrors' | 'includeExternalUrls' | 'mediaFlowProxyUrl' | 'mediaFlowProxyPassword', string> & Record<`disableExtractor_${string}`, string> & Record<`excludeResolution_${string}`, string>>;

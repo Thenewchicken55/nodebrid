@@ -271,7 +271,8 @@ export function landingTemplate(manifest: CustomManifest) {
       <div class="separator"></div>
 
       <p>
-        The source code can be found on <a href="https://github.com/webstreamr/webstreamr" target="_blank">GitHub</a>.
+        The source code can be found on <a href="https://github.com/Thenewchicken55/nodebrid" target="_blank">GitHub</a>.
+        NoDebrid is a fork of <a href="https://github.com/webstreamr/webstreamr" target="_blank">WebStreamr</a> (MIT).
       </p>
 
       <div class="separator"></div>
@@ -281,8 +282,9 @@ export function landingTemplate(manifest: CustomManifest) {
       <div class="separator"></div>
 
       <p>
-        Note: HTTP streams have limitations. For a better experience, I'd advise using a Debrid service and WebStreamr as fallback.
-        <a href="https://torbox.app/subscription?referral=f22eb00d-27ce-4e20-85fc-68da3d018b99" target="_blank"><strong>TorBox</strong></a> is working very well. 
+        NoDebrid only links to media that third-party streaming websites publish publicly. It hosts no media,
+        uses no Debrid service and does not touch P2P. HTTP streams have limitations: some hosters require a Referer
+        header that players may not send, and sites come and go. Self-host it for the best experience.
       </p>
 
       <div class="separator"></div>

@@ -1,0 +1,15 @@
+NoDebrid
+========
+
+This project is a fork of WebStreamr (https://github.com/webstreamr/webstreamr),
+which is licensed under the MIT License. The original copyright notice is kept in
+LICENSE.txt, and the upstream commit history is preserved in this repository.
+
+Changes made in this fork:
+- Rebranded as NoDebrid and removed upstream hosting/affiliate presets.
+- Optional streaming-provider pack based on @vyla-entertainment/sdk.
+- TMDB-powered catalogs and search.
+
+Third-party components keep their own licenses. In particular,
+@vyla-entertainment/sdk is licensed CC-BY-NC-4.0 (non-commercial use only); it is
+consumed as an optional dependency and is not vendored into this repository.

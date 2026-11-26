@@ -3,7 +3,7 @@ import { Extractor } from '../extractor';
 import { landingTemplate } from '../landingTemplate';
 import { Source } from '../source';
 import { Config } from '../types';
-import { buildManifest, getDefaultConfig, isElfHostedInstance } from '../utils';
+import { buildManifest, getDefaultConfig } from '../utils';
 
 export class ConfigureController {
   public readonly router: Router;
@@ -23,11 +23,6 @@ export class ConfigureController {
 
   private getConfigure(req: Request, res: Response) {
     const config: Config = JSON.parse(req.params['config'] as string || JSON.stringify(getDefaultConfig()));
-
-    // Convenience preset for ElfHosted WebStreamr bundle including Media Flow Proxy
-    if (!req.params['config'] && isElfHostedInstance(req)) {
-      config.mediaFlowProxyUrl = `${req.protocol}://${req.host.replace('webstreamr', 'mediaflow-proxy')}`;
-    }
 
     const manifest = buildManifest(this.sources, this.extractors, config);
 

@@ -147,27 +147,24 @@ exports[`buildManifest default manifest 1`] = `
       "type": "checkbox",
     },
   ],
-  "description": "Provides HTTP URLs from streaming websites. Configure add-on for additional languages. Add MediaFlow proxy for more URLs.
+  "description": "Streams movies and series directly from public streaming websites. No Debrid service, no P2P.
+Configure the add-on for additional languages and sources.
 
 Supported languages: Albanian, German, Castilian Spanish, French, Gujarati, Hindi, Italian, Malayalam, Latin American Spanish, Punjabi, Tamil, Telugu
 
 Supported sources: 4KHDHub, CineHDPlus, Cuevana, Einschalten, Eurostreaming, Frembed, FrenchCloud, HDHub4u, HomeCine, KinoGer, Kokoshka, MegaKino, MeineCloud, MostraGuarda, Movix, RgShows, StreamKiste, VerHdLink, VidSrc, VixSrc
 
 Supported extractors: ",
-  "id": "webstreamr",
+  "id": "org.nodebrid.addon",
   "idPrefixes": [
     "tmdb:",
     "tt",
   ],
-  "logo": "https://emojiapi.dev/api/v1/spider_web/256.png",
-  "name": "WebStreamr",
+  "logo": "https://emojiapi.dev/api/v1/clapper_board/256.png",
+  "name": "NoDebrid",
   "resources": [
     "stream",
   ],
-  "stremioAddonsConfig": {
-    "issuer": "https://stremio-addons.net",
-    "signature": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMTI4Q0JDLUhTMjU2In0..D3-Wl15vxnYltwx8G52rRg.16-0VzsSgTvnv0wampIR8YPZsFhH8-7IgpuqxcUfC2p7kIJtuk8xQzrzqQOLXANEpaH_w7a4JOEpNo8wv28Zo_nMGCLOXgWbyGM3sQ-tfq6DCK3JU0ol6YMC1UDX2z_c.IOLlZyTYx_swutjYSTES0Q",
-  },
   "types": [
     "movie",
     "series",
