@@ -82,6 +82,9 @@ Native extractors: `DoodStream`, `Dropload`, `Fastream`, `FileLions`, `FileMoon`
 `KinoGer`, `LuluStream`, `Mixdrop`, `RgShows`, `SaveFiles`, `StreamEmbed`, `Streamtape`, `SuperVideo`, `Uqload`,
 `Vidora`, `VidSrc`, `VixSrc`, `VOE`, `YouTube`.
 
+`HDHub4u` needs no TMDB token: it resolves IMDb IDs directly and follows the site's current mirror automatically, because the
+search index still returns links on domains that no longer resolve.
+
 The Vyla pack adds the providers from `@vyla-entertainment/sdk`. Its defaults are `vidlink`, `vidzee`, `netmirror`,
 `showbox` and `vidapi`; set `VYLA_PROVIDERS` to any comma separated list of keys the SDK reports, or
 `VYLA_ENABLED=off` to disable the pack. It needs its own TMDB **API key (v3)** in `VYLA_TMDB_API_KEY`, not the read
@@ -107,6 +110,26 @@ stored in the manifest URL.
   addon runs on the same network as the player.
 - RgShows detects shared IPs and may block public instances.
 - The Vyla pack's provider URLs are tokenised, so they are cached for one hour only.
+- `VidSrc` moved to a token and captcha gated API, so it currently returns no streams. It stays wired up so a legacy
+  mirror can be added without touching the extractor.
+- `4KHDHub`, `VixSrc` and `RgShows` map IMDb to TMDB through the TMDB API and therefore need `TMDB_ACCESS_TOKEN`.
+  `HDHub4u` and the language packs work without it.
+- The "Instant⚡" links on HDHub4u's mirror pages go through `hubcdn.wiki`, a redirector that hands out Google-hosted
+  URLs which expire within minutes. They are left out of the results for now.
+
+## Status
+
+Checked against the built server with no `TMDB_ACCESS_TOKEN` set (2026-11-27):
+
+| Request | Result |
+| --- | --- |
+| `GET /stream/movie/tt0111161.json` | 2 streams (HDHub4u via HubCloud FSL and PixelServer), both fetched with HTTP 206 and Matroska bytes |
+| `GET /stream/series/tt0903747:1:1.json` | 3 episode streams, fetched with HTTP 206 and Matroska bytes |
+| `GET /manifest.json` | 200 |
+| `GET /catalog/movie/nodebrid-trending-movies.json` | `502 {"metas":[]}` without a token, server keeps running |
+
+Catalog content and the TMDB-backed sources need a TMDB token. Playing the returned URLs in Stremio additionally needs
+this host to be reachable by the player.
 
 ## Legal
 

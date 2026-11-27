@@ -30,6 +30,9 @@ export class HubCloud extends Extractor {
     const countryCodes = [...new Set([...meta.countryCodes ?? [], ...findCountryCodes(title)])];
     const height = meta.height ?? findHeight(title);
 
+    // the pixel-server link is sometimes rewritten by an inline script after load
+    const pixelServerHref = linksHtml.match(/var pxl ?= ?"([^"]+)"/)?.[1];
+
     return Promise.all([
       ...$('a')
         .filter((_i, el) => {
@@ -78,7 +81,7 @@ export class HubCloud extends Extractor {
       ...$('a')
         .filter((_i, el) => $(el).text().includes('PixelServer'))
         .map((_i, el) => {
-          const userUrl = new URL(($(el).attr('href') as string).replace('/api/file/', '/u/'));
+          const userUrl = new URL((pixelServerHref ?? $(el).attr('href') as string).replace('/api/file/', '/u/'));
           const url = new URL(userUrl.href.replace('/u/', '/api/file/'));
           url.searchParams.set('download', '');
 

@@ -61,15 +61,25 @@ export class HDHub4u extends Source {
       return [
         ...this.extractHubDriveUrlResults(html, meta),
         ...(await Promise.all(
-          $('a[href*="gadgetsweb"]').map((_i, el) => this.handleHubLinks(ctx, new URL($(el).attr('href') as string), pageUrl, meta)),
+          $('a[href*="gadgetsweb"], a[href*="greenmotors"]')
+            .map((_i, el) => this.handleHubLinks(ctx, new URL($(el).attr('href') as string), pageUrl, meta)),
         )).flat(),
       ];
     }
 
+    const paddedEpisode = String(imdbId.episode).padStart(2, '0');
+    // the site has used "EPiSODE 1" and plain "E01" for the single-episode links
+    const episodeLabels = new Set([
+      `EPiSODE ${imdbId.episode}`,
+      `EPiSODE ${paddedEpisode}`,
+      `E${paddedEpisode}`,
+    ]);
+
     return [
       ...(await Promise.all(
-        $(`a:contains("EPiSODE ${imdbId.episode}"), a:contains("EPiSODE ${String(imdbId.episode).padStart(2, '0')}")`)
-          .map(async (_i, el) => this.handleHubLinks(ctx, new URL($(el).attr('href') as string), pageUrl, meta)),
+        $('a')
+          .filter((_i, el) => episodeLabels.has($(el).text().trim()))
+          .map(async (_i, el) => this.handleHubLinks(ctx, new URL($(el).attr('href') as string, pageUrl), pageUrl, meta)),
       )).flat(),
       ...this.extractHubDriveUrlResults(
         $(`h4:contains("EPiSODE ${imdbId.episode}"), h4:contains("EPiSODE ${String(imdbId.episode).padStart(2, '0')}")`)
@@ -104,7 +114,7 @@ export class HDHub4u extends Source {
     const searchUrl = new URL(`/collections/post/documents/search?query_by=imdb_id&q=${encodeURIComponent(imdbId.id)}`, this.searchUrl);
     const searchResponse = await this.fetcher.json(ctx, searchUrl, { headers: { Referer: this.baseUrl } }) as SearchResponsePartial;
 
-    return searchResponse.hits
+    const hits = searchResponse.hits
       .filter(hit =>
         hit.document.imdb_id === imdbId.id
         && (
@@ -113,7 +123,16 @@ export class HDHub4u extends Source {
           || hit.document.post_title.includes(`S${String(imdbId.season)}`)
           || hit.document.post_title.includes(`S${String(imdbId.season).padStart(2, '0')}`)
         ),
-      )
-      .map(hit => new URL(hit.document.permalink, this.baseUrl));
+      );
+
+    if (!hits.length) {
+      return [];
+    }
+
+    // the search index still returns permalinks on domains that no longer resolve,
+    // so the path is always joined onto the current (redirected) base url
+    const currentBaseUrl = await this.fetcher.getFinalRedirectUrl(ctx, new URL(this.baseUrl));
+
+    return hits.map(hit => new URL(new URL(hit.document.permalink, this.baseUrl).pathname, currentBaseUrl));
   };
 }

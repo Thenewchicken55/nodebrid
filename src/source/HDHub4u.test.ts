@@ -30,4 +30,13 @@ describe('HDHub4u', () => {
     const streams = await source.handle(ctx, 'series', new ImdbId('tt4574334', 5, 8));
     expect(streams).toMatchSnapshot();
   });
+
+  test('returns nothing when the search index has no hits', async () => {
+    const fetcher = new FetcherMock('/dev/null');
+    jest.spyOn(fetcher, 'json').mockResolvedValue({ hits: [] });
+
+    const emptySource = new HDHub4u(fetcher);
+
+    expect(await emptySource.handle(ctx, 'movie', new ImdbId('tt0000001', undefined, undefined))).toStrictEqual([]);
+  });
 });

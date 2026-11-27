@@ -53,7 +53,13 @@ export class VidSrc extends Extractor {
 
     const $ = cheerio.load(html.replace('<!--', '').replace('-->', '')); // server HTML is commented-out
 
-    const iframeUrl = new URL(($('#player_iframe').attr('src') as string).replace(/^\/\//, 'https://'));
+    const playerIframeSrc = $('#player_iframe').attr('src');
+    if (!playerIframeSrc) {
+      // vidsrc.net moved to a token/captcha gated api and no longer exposes the legacy player
+      return [];
+    }
+
+    const iframeUrl = new URL(playerIframeSrc.replace(/^\/\//, 'https://'));
     const title = $('title').text().trim();
 
     return Promise.all(
