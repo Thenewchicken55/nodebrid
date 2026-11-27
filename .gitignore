@@ -7,3 +7,6 @@
 # local configuration
 .env
 *.sqlite
+
+# runtime logs
+*.log
