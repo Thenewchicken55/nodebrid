@@ -125,8 +125,17 @@ Checked against the built server with no `TMDB_ACCESS_TOKEN` set (2026-11-27):
 | --- | --- |
 | `GET /stream/movie/tt0111161.json` | 2 streams (HDHub4u via HubCloud FSL and PixelServer), both fetched with HTTP 206 and Matroska bytes |
 | `GET /stream/series/tt0903747:1:1.json` | 3 episode streams, fetched with HTTP 206 and Matroska bytes |
+| `GET /stream/movie/tt0167260.json` | 1 stream (PixelServer), fetched with HTTP 206 and Matroska bytes |
 | `GET /manifest.json` | 200 |
 | `GET /catalog/movie/nodebrid-trending-movies.json` | `502 {"metas":[]}` without a token, server keeps running |
+
+The same results reproduce from a fresh clone of `origin/main` (`npm ci && npm run build`, clean cache), with no
+unhandled rejections or uncaught exceptions in the log.
+
+Coverage is partial because of how the sites publish links: HDHub4u pages that only offer `hubcdn.wiki` downloads are
+not usable yet, since that redirector's download API answers `403` behind Cloudflare. Of eight well-known movies
+sampled (`tt0111161`, `tt0167260`, `tt0108052`, `tt0110912`, `tt0468569`, `tt0080684`, `tt1375666`, `tt0816692`),
+two returned playable streams; the sampled series (`tt0903747`) resolved three episode links.
 
 Catalog content and the TMDB-backed sources need a TMDB token. Playing the returned URLs in Stremio additionally needs
 this host to be reachable by the player.
