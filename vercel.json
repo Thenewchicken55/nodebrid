@@ -5,7 +5,8 @@
       "src": "src/index.ts",
       "use": "@vercel/node",
       "config": {
-        "maxLambdaSize": "50mb"
+        "maxLambdaSize": "50mb",
+        "maxDuration": 60
       }
     }
   ],
@@ -14,10 +15,5 @@
       "src": "/(.*)",
       "dest": "/src/index.ts"
     }
-  ],
-  "functions": {
-    "src/index.ts": {
-      "maxDuration": 60
-    }
-  }
+  ]
 }
