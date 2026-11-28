@@ -217,7 +217,7 @@ describe('Vyla', () => {
 
     const { streams } = await resolver.resolve(ctx, sources, 'series', new TmdbId(305, 2, 3));
     expect(getSubtitles).toHaveBeenCalledTimes(1);
-    expect(getSubtitles).toHaveBeenCalledWith('305', 2, 3);
+    expect(getSubtitles).toHaveBeenCalledWith(ctx, new TmdbId(305, 2, 3), expect.any(AbortSignal));
     expect(streams).toHaveLength(2);
     expect(streams.find(stream => stream.url?.endsWith('a.mp4'))?.subtitles).toEqual([
       { id: expect.stringMatching(/^[0-9a-f]{64}$/), url: generalUrl, lang: 'fra' },

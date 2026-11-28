@@ -1,14 +1,58 @@
 import { createHash } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import { CacheableMemory } from 'cacheable';
 import { Subtitle } from 'stremio-addon-sdk';
-import { CountryCode, SubtitleTrack } from '../types';
-import { Id } from './id';
+import { Context, CountryCode, SubtitleTrack } from '../types';
+import { Fetcher } from './Fetcher';
+import { getImdbId, getTmdbId, Id, ImdbId } from './id';
 import { iso639FromCountryCode, languageFromCountryCode } from './language';
 import { checkSubtitle } from './MediaProbe';
 
 export interface SubtitleClient {
-  getSubtitles(id: string, season?: number | null, episode?: number | null): Promise<SubtitleTrack[]>;
+  getSubtitles(ctx: Context, id: Id, signal: AbortSignal): Promise<SubtitleTrack[]>;
 }
+
+const fetchTracks = async (url: string, signal: AbortSignal): Promise<SubtitleTrack[]> => {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]) });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return [];
+    }
+
+    const data = await response.json() as { subtitles?: { url: string; lang: string }[] } | SubtitleTrack[];
+    if (Array.isArray(data)) {
+      return data;
+    }
+    return (data.subtitles ?? []).map(({ url, lang }) => ({ url, language: lang }));
+  } catch {
+    return [];
+  }
+};
+
+const lookupTracks = async (id: Id, signal: AbortSignal): Promise<SubtitleTrack[]> => {
+  const isEpisode = id.season !== undefined && id.episode !== undefined;
+  const path = isEpisode ? `tv/${id.id}/${id.season}/${id.episode}` : `movie/${id.id}`;
+  const requests = ['v1', 'v2'].map(version => fetchTracks(`https://sub.vdrk.site/${version}/${path}`, signal));
+  if (id instanceof ImdbId) {
+    const name = isEpisode ? `series/${id.id}:${id.season}:${id.episode}` : `movie/${id.id}`;
+    requests.push(fetchTracks(`https://opensubtitles-v3.strem.io/subtitles/${name}.json`, signal));
+  }
+
+  return (await Promise.all(requests)).flat();
+};
+
+export const createSubtitleClient = (fetcher: Fetcher): SubtitleClient => ({
+  async getSubtitles(ctx, id, signal) {
+    const matching = id instanceof ImdbId ? getTmdbId(ctx, fetcher, id) : getImdbId(ctx, fetcher, id);
+    const mapped = Promise.race([matching.catch(() => undefined), setTimeout(1500, undefined, { ref: false })])
+      .then(other => other && (!(other instanceof ImdbId) || /^tt\d+$/.test(other.id))
+        ? lookupTracks(other, signal)
+        : []);
+    const [original, additional] = await Promise.all([lookupTracks(id, signal), mapped]);
+    return [...original, ...additional];
+  },
+});
 
 const languages = new Map<string, string>([
   ['bengali', 'ben'], ['bn', 'ben'], ['brazilian', 'por'], ['brazilian portuguese', 'por'], ['da', 'dan'], ['danish', 'dan'],
@@ -81,7 +125,7 @@ export const getStreamSubtitles = async (tracks: SubtitleTrack[]): Promise<Subti
 
 const lookups = new WeakMap<SubtitleClient, CacheableMemory>();
 
-export const getTitleSubtitles = async (client: SubtitleClient, id: Id): Promise<Subtitle[]> => {
+export const getTitleSubtitles = async (client: SubtitleClient, ctx: Context, id: Id): Promise<Subtitle[]> => {
   let cache = lookups.get(client);
   if (!cache) {
     cache = new CacheableMemory({ lruSize: 256, useClone: false });
@@ -94,9 +138,8 @@ export const getTitleSubtitles = async (client: SubtitleClient, id: Id): Promise
     return cached;
   }
 
-  const { getSubtitles } = client;
   const signal = AbortSignal.timeout(9000);
-  const pending = loadTracks(() => getSubtitles.call(client, `${id.id}`, id.season ?? null, id.episode ?? null), signal)
+  const pending = loadTracks(() => client.getSubtitles(ctx, id, signal), signal)
     .then(tracks => validateTracks(tracks, signal))
     .catch(() => []);
   cache.set(key, pending, 60000);

@@ -78,11 +78,11 @@ describe('resolve', () => {
       expect(first.streams.map(stream => stream.subtitles?.map(track => track.url))).toEqual([[nativeUrl], undefined, undefined]);
 
       titleTracks.resolve([{ file: titleUrl, label: 'EN' }]);
-      await getTitleSubtitles(client, id);
+      await getTitleSubtitles(client, ctx, id);
       const second = await resolver.resolve(ctx, sources, 'series', id);
       expect(second.streams.map(stream => stream.subtitles?.map(track => track.url))).toEqual([[titleUrl, nativeUrl], [titleUrl], undefined]);
       expect(client.getSubtitles).toHaveBeenCalledTimes(1);
-      expect(client.getSubtitles).toHaveBeenCalledWith('tt123456789', 1, 2);
+      expect(client.getSubtitles).toHaveBeenCalledWith(ctx, id, expect.any(AbortSignal));
     } finally {
       subtitleProbe.mockRestore();
     }

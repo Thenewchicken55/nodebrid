@@ -45,7 +45,7 @@ export class StreamResolver {
     let titleSubtitles: Subtitle[] | undefined = [];
     if (this.subtitleClient) {
       titleSubtitles = undefined;
-      void getTitleSubtitles(this.subtitleClient, id).then((tracks) => {
+      void getTitleSubtitles(this.subtitleClient, ctx, id).then((tracks) => {
         titleSubtitles = tracks;
       });
     }

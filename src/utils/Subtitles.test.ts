@@ -1,15 +1,90 @@
+import { createTestContext } from '../test';
 import { SubtitleTrack } from '../types';
-import { TmdbId } from './id';
+import { FetcherMock } from './FetcherMock';
+import * as ids from './id';
+import { ImdbId, TmdbId } from './id';
 import { checkSubtitle } from './MediaProbe';
-import { getStreamSubtitles, getTitleSubtitles } from './Subtitles';
+import { createSubtitleClient, getStreamSubtitles, getTitleSubtitles } from './Subtitles';
 
 jest.mock('./MediaProbe');
 
 const check = jest.mocked(checkSubtitle);
 const url = (path: string): string => `https://captions.example.com/${path}`;
+const ctx = createTestContext();
+const fetcher = new FetcherMock('/dev/null');
 
 beforeEach(() => {
   check.mockReset().mockResolvedValue(true);
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+test('combines IMDb and matching TMDB catalogs for an episode, then validates each unique URL once', async () => {
+  const imdb = new ImdbId('tt13207736', 2, 3);
+  const tmdb = new TmdbId(225634, 1, 3);
+  const getTmdbId = jest.spyOn(ids, 'getTmdbId').mockResolvedValue(tmdb);
+  const download = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    switch (String(input)) {
+      case 'https://opensubtitles-v3.strem.io/subtitles/series/tt13207736:2:3.json':
+        return Response.json({ subtitles: [{ url: url('shared'), lang: 'eng' }] });
+      case 'https://sub.vdrk.site/v2/tv/225634/1/3':
+        return Response.json([{ file: url('shared'), label: 'English' }, { file: url('tmdb-only'), label: 'Spanish' }]);
+      case 'https://sub.vdrk.site/v1/tv/225634/1/3':
+        return new Response('Not Found', { status: 404 });
+      default:
+        return Response.json([]);
+    }
+  });
+
+  const result = await getTitleSubtitles(createSubtitleClient(fetcher), ctx, imdb);
+  expect(result.map(track => [track.url, track.lang])).toEqual([[url('shared'), 'eng'], [url('tmdb-only'), 'spa']]);
+  expect(check).toHaveBeenCalledTimes(2);
+  expect(getTmdbId).toHaveBeenCalledWith(ctx, fetcher, imdb);
+  expect(download.mock.calls.map(([input]) => input)).toEqual([
+    'https://sub.vdrk.site/v1/tv/tt13207736/2/3',
+    'https://sub.vdrk.site/v2/tv/tt13207736/2/3',
+    'https://opensubtitles-v3.strem.io/subtitles/series/tt13207736:2:3.json',
+    'https://sub.vdrk.site/v1/tv/225634/1/3',
+    'https://sub.vdrk.site/v2/tv/225634/1/3',
+  ]);
+});
+
+test('requests OpenSubtitles for the real external IMDb ID of a TMDB movie', async () => {
+  const tmdb = new TmdbId(155, undefined, undefined);
+  const imdb = new ImdbId('tt0468569', undefined, undefined);
+  jest.spyOn(ids, 'getImdbId').mockResolvedValue(imdb);
+  const download = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({}));
+
+  await expect(createSubtitleClient(fetcher).getSubtitles(ctx, tmdb, new AbortController().signal)).resolves.toEqual([]);
+  expect(download.mock.calls.map(([input]) => input)).toEqual([
+    'https://sub.vdrk.site/v1/movie/155',
+    'https://sub.vdrk.site/v2/movie/155',
+    'https://sub.vdrk.site/v1/movie/tt0468569',
+    'https://sub.vdrk.site/v2/movie/tt0468569',
+    'https://opensubtitles-v3.strem.io/subtitles/movie/tt0468569.json',
+  ]);
+});
+
+test.each(['unavailable', 'invalid'])('does not invent an IMDb ID when the mapping is %s', async (status) => {
+  const tmdb = new TmdbId(155, undefined, undefined);
+  const getImdbId = jest.spyOn(ids, 'getImdbId');
+  if (status === 'unavailable') {
+    getImdbId.mockRejectedValue(new Error('No external ID'));
+  } else {
+    getImdbId.mockResolvedValue(new ImdbId('', undefined, undefined));
+  }
+  const download = jest.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json([{ file: url('tmdb-only'), label: 'EN' }]))
+    .mockRejectedValueOnce(new Error('Catalog unavailable'));
+
+  const result = await getTitleSubtitles(createSubtitleClient(fetcher), ctx, tmdb);
+  expect(result.map(track => track.url)).toEqual([url('tmdb-only')]);
+  expect(download.mock.calls.map(([input]) => input)).toEqual([
+    'https://sub.vdrk.site/v1/movie/155',
+    'https://sub.vdrk.site/v2/movie/155',
+  ]);
 });
 
 test('normalizes language codes, names and numbered labels while preserving unknown labels', async () => {
@@ -78,26 +153,26 @@ test('counts numbered Danish variants as one language so Spanish gets a probe', 
   expect(subtitles.slice(2).every(track => track.lang === 'dan')).toBe(true);
 });
 
-test('deduplicates subtitle lookups per SDK instance and distinguishes movies and episodes', async () => {
+test('deduplicates subtitle lookups per client and distinguishes movies and episodes', async () => {
   const getSubtitles = jest.fn(async () => [{ file: url('title'), label: 'EN' }]);
   const client = { getSubtitles };
   const movie = new TmdbId(15, undefined, undefined);
   const special = new TmdbId(15, 0, 3);
 
-  const [first, second] = await Promise.all([getTitleSubtitles(client, movie), getTitleSubtitles(client, movie)]);
+  const [first, second] = await Promise.all([getTitleSubtitles(client, ctx, movie), getTitleSubtitles(client, ctx, movie)]);
   expect(first).toEqual(second);
   expect(first).toHaveLength(1);
   expect(getSubtitles).toHaveBeenCalledTimes(1);
-  expect(getSubtitles).toHaveBeenCalledWith('15', null, null);
-  expect(await getTitleSubtitles(client, special)).toHaveLength(1);
-  expect(getSubtitles).toHaveBeenCalledWith('15', 0, 3);
+  expect(getSubtitles).toHaveBeenCalledWith(ctx, movie, expect.any(AbortSignal));
+  expect(await getTitleSubtitles(client, ctx, special)).toHaveLength(1);
+  expect(getSubtitles).toHaveBeenCalledWith(ctx, special, expect.any(AbortSignal));
 });
 
 test('subtitle metadata failures leave the stream without subtitles', async () => {
   const getSubtitles = jest.fn().mockRejectedValue(new Error('subtitle service unavailable'));
   const client = { getSubtitles };
 
-  await expect(getTitleSubtitles(client, new TmdbId(15, undefined, undefined))).resolves.toEqual([]);
+  await expect(getTitleSubtitles(client, ctx, new TmdbId(15, undefined, undefined))).resolves.toEqual([]);
   expect(check).not.toHaveBeenCalled();
 });
 
@@ -109,7 +184,7 @@ test('malformed subtitle provider data does not reject a title lookup', async ()
   };
   const client = { getSubtitles: async () => [malformed] };
 
-  await expect(getTitleSubtitles(client, new TmdbId(15, undefined, undefined))).resolves.toEqual([]);
+  await expect(getTitleSubtitles(client, ctx, new TmdbId(15, undefined, undefined))).resolves.toEqual([]);
   expect(check).not.toHaveBeenCalled();
 });
 
@@ -133,7 +208,7 @@ test('a subtitle lookup that misses the deadline does not block streams or start
   const timeout = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
   try {
     const { promise, resolve } = Promise.withResolvers<SubtitleTrack[]>();
-    const result = getTitleSubtitles({ getSubtitles: () => promise }, new TmdbId(15, undefined, undefined));
+    const result = getTitleSubtitles({ getSubtitles: () => promise }, ctx, new TmdbId(15, undefined, undefined));
     expect(timeout).toHaveBeenCalledWith(9000);
     controller.abort();
     await expect(result).resolves.toEqual([]);
