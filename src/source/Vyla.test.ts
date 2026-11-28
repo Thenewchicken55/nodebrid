@@ -1,6 +1,9 @@
 import { ContentType } from 'stremio-addon-sdk';
+import winston from 'winston';
+import { ExtractorRegistry } from '../extractor';
 import { createTestContext } from '../test';
-import { FetcherMock } from '../utils';
+import { Format } from '../types';
+import { FetcherMock, StreamResolver } from '../utils';
 import { TmdbId } from '../utils/id';
 import {
   createVylaPack,
@@ -14,6 +17,9 @@ import {
   VylaSdkLoader,
   VylaStream,
 } from './Vyla';
+import { checkVylaPlayback } from './VylaPlayback';
+
+jest.mock('./VylaPlayback');
 
 const ctx = createTestContext();
 const fetcher = new FetcherMock('/dev/null');
@@ -67,7 +73,7 @@ const fakeSdkLoader = (providers: VylaProvider[] = PROVIDERS): { loadSdk: VylaSd
   return { loadSdk, constructedWith };
 };
 
-const VYLA_ENV_KEYS = ['VYLA_TMDB_API_KEY', 'VYLA_ENABLED', 'VYLA_PROVIDERS'] as const;
+const VYLA_ENV_KEYS = ['VYLA_TMDB_API_KEY', 'VYLA_ENABLED', 'VYLA_PROVIDERS', 'VYLA_PLAYBACK_CHECK'] as const;
 
 const withVylaEnv = (overrides: Partial<Record<typeof VYLA_ENV_KEYS[number], string | undefined>>): void => {
   VYLA_ENV_KEYS.forEach((key) => {
@@ -81,6 +87,14 @@ const withVylaEnv = (overrides: Partial<Record<typeof VYLA_ENV_KEYS[number], str
 };
 
 describe('Vyla', () => {
+  const playbackCheck = jest.mocked(checkVylaPlayback);
+
+  beforeEach(() => {
+    playbackCheck.mockImplementation(async (_url, format) => format);
+  });
+
+  afterEach(() => withVylaEnv({}));
+
   test('returns HLS stream with quality and playback headers', async () => {
     const client = new MockVylaClient();
     client.responses.push({ url: 'https://cdn.example.com/master.m3u8', quality: '1080p', type: 'hls', headers: { Referer: 'https://vidlink.pro/' } });
@@ -132,6 +146,71 @@ describe('Vyla', () => {
     await createSource(client).handle(ctx, 'series', new TmdbId(1399, 2, 3));
 
     expect(getStream).toHaveBeenCalledWith('vidlink', '1399', 2, 3, undefined);
+  });
+
+  test('checks candidates concurrently, publishes only working URLs, and retains the server label in the title', async () => {
+    const client = new MockVylaClient();
+    client.responses.push({ allUrls: [
+      { url: 'https://cdn.example.com/blocked.m3u8' },
+      { url: 'https://cdn.example.com/working.mp4', server: '  Server B  ', headers: { Referer: 'https://example.com/' } },
+      { url: 'not a URL' },
+      { url: 'https://cdn.example.com/slow.mp4' },
+    ] });
+
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    const bothStarted = Promise.withResolvers<undefined>();
+    playbackCheck.mockReturnValueOnce(promise).mockImplementationOnce(async () => {
+      bothStarted.resolve(undefined);
+      return Format.mp4;
+    }).mockRejectedValueOnce(new Error('request exceeded deadline'));
+
+    const logger = winston.createLogger({ silent: true });
+    const resolver = new StreamResolver(logger, new ExtractorRegistry(logger, []));
+    const pending = resolver.resolve(ctx, [createSource(client)], 'movie', new TmdbId(301, undefined, undefined));
+    await bothStarted.promise;
+    resolve(undefined);
+
+    const { streams } = await pending;
+    expect(playbackCheck).toHaveBeenNthCalledWith(1, new URL('https://cdn.example.com/blocked.m3u8'), Format.hls, undefined);
+    expect(playbackCheck).toHaveBeenNthCalledWith(2, new URL('https://cdn.example.com/working.mp4'), Format.mp4, { Referer: 'https://example.com/' });
+    expect(streams).toHaveLength(1);
+    expect(streams[0]).toMatchObject({ url: 'https://cdn.example.com/working.mp4', title: '🔗 Server B from Vyla Vidlink' });
+  });
+
+  test('does not cache a playback failure when no candidates pass', async () => {
+    const client = new MockVylaClient();
+    const candidate = { url: 'https://cdn.example.com/recovered.mp4' };
+    client.responses.push(candidate, candidate);
+    playbackCheck.mockResolvedValueOnce(undefined);
+    const source = createSource(client);
+    const id = new TmdbId(302, undefined, undefined);
+
+    await expect(source.handle(ctx, 'movie', id)).rejects.toThrow('No Vyla stream passed playback validation');
+    await expect(source.handle(ctx, 'movie', id)).resolves.toHaveLength(1);
+  });
+
+  test('returns no results when the provider returns an empty candidate list', async () => {
+    const client = new MockVylaClient();
+    client.responses.push({ allUrls: [] });
+
+    await expect(createSource(client).handle(ctx, 'movie', new TmdbId(303, undefined, undefined))).resolves.toStrictEqual([]);
+    expect(playbackCheck).not.toHaveBeenCalled();
+  });
+
+  test('allows disabling checks without serving unchecked URLs from cache when checks are reenabled', async () => {
+    withVylaEnv({ VYLA_PLAYBACK_CHECK: 'off' });
+    const client = new MockVylaClient();
+    const id = new TmdbId(304, undefined, undefined);
+    client.responses.push({ url: 'https://cdn.example.com/unchecked.mp4', server: ' ' }, { url: 'https://cdn.example.com/checked.mp4' });
+
+    const [unchecked] = await createSource(client).handle(ctx, 'movie', id);
+    expect(unchecked?.resolved?.label).toBe('Vidlink');
+    expect(playbackCheck).not.toHaveBeenCalled();
+
+    withVylaEnv({});
+    const [checked] = await createSource(client).handle(ctx, 'movie', id);
+    expect(checked?.url.href).toBe('https://cdn.example.com/checked.mp4');
+    expect(playbackCheck).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -50,8 +50,12 @@ export abstract class Source {
     };
   };
 
+  protected get cacheNamespace(): string {
+    return this.id;
+  }
+
   public async handle(ctx: Context, type: ContentType, id: Id): Promise<(SourceResult[])> {
-    const cacheKey = `${this.id}_${id.toString()}`;
+    const cacheKey = `${this.cacheNamespace}_${id.toString()}`;
 
     let sourceResults = (await sourceResultCache.get<SourceResult[]>(cacheKey))
       ?.map(sourceResult => ({ ...sourceResult, url: new URL(sourceResult.url) }));

@@ -3,6 +3,7 @@ import { NotFoundError } from '../error';
 import { Context, CountryCode, Format } from '../types';
 import { envGet, Fetcher, getTmdbId, Id } from '../utils';
 import { Source, SourceResult } from './Source';
+import { checkVylaPlayback } from './VylaPlayback';
 
 export const DEFAULT_VYLA_PROVIDERS = ['vidlink', 'vidzee', 'netmirror', 'showbox', 'vidapi'];
 
@@ -14,6 +15,7 @@ export interface VylaProvider {
 
 export interface VylaStream {
   url: string;
+  server?: string;
   quality?: string;
   type?: string;
   headers?: Record<string, string>;
@@ -83,6 +85,12 @@ export class Vyla extends Source {
 
   private readonly provider: VylaProvider;
 
+  private readonly checkPlayback = envGet('VYLA_PLAYBACK_CHECK') !== 'off';
+
+  protected override get cacheNamespace(): string {
+    return `${this.id}_playback-v1-${this.checkPlayback}`;
+  }
+
   public constructor(fetcher: Fetcher, client: VylaClient, provider: VylaProvider) {
     super();
 
@@ -103,19 +111,36 @@ export class Vyla extends Source {
 
     const candidates = 'allUrls' in result ? result.allUrls : [result];
 
-    return candidates.map(candidate => this.toSourceResult(candidate));
+    const results = (await Promise.all(candidates.map(candidate => this.resolveCandidate(candidate))))
+      .filter((candidate): candidate is SourceResult => candidate !== undefined);
+
+    if (candidates.length && !results.length) {
+      throw new Error('No Vyla stream passed playback validation');
+    }
+
+    return results;
   };
 
-  private toSourceResult(stream: VylaStream): SourceResult {
-    const url = new URL(stream.url);
+  private async resolveCandidate(stream: VylaStream): Promise<SourceResult | undefined> {
+    try {
+      const url = new URL(stream.url);
+      const format = stream.type === 'hls' || /\.m3u8?$/i.test(url.pathname) ? Format.hls : Format.mp4;
+      const checkedFormat = this.checkPlayback ? await checkVylaPlayback(url, format, stream.headers) : format;
+      return checkedFormat && this.toSourceResult(stream, url, checkedFormat);
+    } catch {
+      return undefined;
+    }
+  }
+
+  private toSourceResult(stream: VylaStream, url: URL, format: Format): SourceResult {
     const height = heightFromQuality(stream.quality);
 
     return {
       url,
       meta: { countryCodes: [CountryCode.multi] },
       resolved: {
-        format: stream.type === 'hls' ? Format.hls : Format.mp4,
-        label: this.provider.label,
+        format,
+        label: stream.server?.trim() || this.provider.label,
         ...(height !== undefined && { height }),
         ...(stream.headers !== undefined && { requestHeaders: stream.headers }),
       },
