@@ -71,6 +71,10 @@ const readProbe = async (url: URL, headers: InstanceType<typeof AxiosHeaders>, s
   }
 };
 
+const playlistLines = (playlist: string): string[] => playlist.split(/\r?\n/).map(line => line.trim());
+
+const firstUriAfter = (lines: string[], index: number): string | undefined => lines.slice(index + 1).find(line => line && !line.startsWith('#'));
+
 export const checkVylaPlayback = async (url: URL, format: Format, requestHeaders?: Record<string, string>): Promise<Format | undefined> => {
   const signal = AbortSignal.timeout(timeoutMs);
   const headers = new AxiosHeaders(requestHeaders);
@@ -84,9 +88,9 @@ export const checkVylaPlayback = async (url: URL, format: Format, requestHeaders
     return expectHls ? undefined : Format.mp4;
   }
 
-  const lines = root.playlist.split(/\r?\n/).map(line => line.trim());
+  const lines = playlistLines(root.playlist);
   const variantIndex = lines.findIndex(line => line.startsWith('#EXT-X-STREAM-INF:'));
-  const uri = lines.slice(variantIndex + 1).find(line => line && !line.startsWith('#'));
+  const uri = firstUriAfter(lines, variantIndex);
   if (!uri) {
     return;
   }
@@ -94,6 +98,12 @@ export const checkVylaPlayback = async (url: URL, format: Format, requestHeaders
   if (variantIndex >= 0) {
     const child = await readProbe(new URL(uri, root.url), headers, signal, true);
     if (!child?.playlist.startsWith('#EXTM3U')) {
+      return;
+    }
+
+    const childLines = playlistLines(child.playlist);
+    const segmentIndex = childLines.findIndex(line => line.startsWith('#EXTINF:'));
+    if (segmentIndex < 0 || !firstUriAfter(childLines, segmentIndex)) {
       return;
     }
   }

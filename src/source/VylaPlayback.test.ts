@@ -92,6 +92,17 @@ test.each([response(403), response(200, 'Not a playlist')])('rejects a broken va
   await expect(checkVylaPlayback(url, Format.hls)).resolves.toBeUndefined();
 });
 
+test.each([
+  '#EXTM3U\n#EXT-X-ENDLIST\n',
+  '#EXTM3U\nsegment.ts\n',
+  '#EXTM3U\n#EXTINF:8,\n#EXT-X-ENDLIST\n',
+])('rejects an HLS variant without a complete media segment: %j', async (playlist) => {
+  get.mockResolvedValueOnce(response(200, master)).mockResolvedValueOnce(response(200, playlist));
+
+  await expect(checkVylaPlayback(url, Format.hls)).resolves.toBeUndefined();
+  expect(get).toHaveBeenCalledTimes(2);
+});
+
 test('limits playlist reads and redirects', async () => {
   get.mockResolvedValueOnce(response(200, '#EXTM3U\n#' + 'A'.repeat(65536) + '\nfile.ts'));
   await expect(checkVylaPlayback(url, Format.hls)).resolves.toBeUndefined();
