@@ -65,6 +65,10 @@ const readProbe = async (url: URL, headers: InstanceType<typeof AxiosHeaders>, s
       }
     }
 
+    if (bytes === 0) {
+      return;
+    }
+
     return { url, playlist: playlist.trimStart() };
   } finally {
     response.data.destroy();

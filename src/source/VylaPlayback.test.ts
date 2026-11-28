@@ -41,6 +41,15 @@ test('uses a streamed non-proxied request, accepts range and ordinary success, a
   expect(partial.data.destroyed).toBe(true);
 });
 
+test.each([200, 206])('requires MP4 bytes even with HTTP %d', async (status) => {
+  const empty = response(status);
+  get.mockResolvedValueOnce(empty).mockResolvedValueOnce(response(status, 'a'));
+
+  await expect(checkVylaPlayback(url, Format.mp4)).resolves.toBeUndefined();
+  expect(empty.data.destroyed).toBe(true);
+  await expect(checkVylaPlayback(url, Format.mp4)).resolves.toBe(Format.mp4);
+});
+
 test('follows a redirect and checks the first relative variant with the same deadline and provider headers', async () => {
   const redirected = 'https://redirect.example.com/hls/master.m3u8';
   const headers = { Referer: 'https://example.com/' };
