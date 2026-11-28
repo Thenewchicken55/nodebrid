@@ -35,6 +35,8 @@ export const createKeyvSqlite = (name: string): KeyvStoreAdapter => {
     return new KeyvCacheableMemory();
   }
 
+  fs.mkdirSync(cacheDir, { recursive: true });
+
   const keyvSqlite = new KeyvSqlite(`sqlite://${cacheDir}/nodebrid-${name}.sqlite`);
 
   scheduleKeyvSqliteCleanup(keyvSqlite);
