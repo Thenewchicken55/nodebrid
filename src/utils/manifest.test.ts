@@ -6,6 +6,7 @@ import { MeineCloud } from '../source/MeineCloud';
 import { StreamKiste } from '../source/StreamKiste';
 import { VerHdLink } from '../source/VerHdLink';
 import { VixSrc } from '../source/VixSrc';
+import { Vyla, VylaClient } from '../source/Vyla';
 import { CATALOGS } from './catalog';
 import { FetcherMock } from './FetcherMock';
 import { buildManifest } from './manifest';
@@ -77,6 +78,8 @@ describe('buildManifest', () => {
   test('exposes catalogs with search and skip extras', () => {
     const manifest = buildManifest([], [], {});
 
+    expect(manifest.resources).toContain('catalog');
+    expect(manifest.resources).toContain('stream');
     expect(manifest.catalogs).toHaveLength(CATALOGS.length);
     expect(manifest.catalogs?.find(catalog => catalog.id === 'nodebrid-trending-movies')).toStrictEqual({
       type: 'movie',
@@ -89,6 +92,41 @@ describe('buildManifest', () => {
       id: 'nodebrid-search-series',
       name: 'Search Series',
       extra: [{ name: 'search', isRequired: true }, { name: 'skip' }],
+    });
+  });
+
+  test('adds a toggle for every Vyla provider', () => {
+    const vylaClient = { getSources: () => [], getStream: async () => null } as unknown as VylaClient;
+    const vylaSources = [
+      new Vyla(fetcher, vylaClient, { key: 'vidlink', label: 'Vidlink' }),
+      new Vyla(fetcher, vylaClient, { key: 'vidzee', label: 'VidZee' }),
+    ];
+
+    const manifest = buildManifest(vylaSources, [], {});
+
+    expect(manifest.config).toContainEqual({
+      key: 'disableSource_vyla-vidlink',
+      type: 'checkbox',
+      title: 'Disable source Vyla Vidlink',
+    });
+    expect(manifest.config).toContainEqual({
+      key: 'disableSource_vyla-vidzee',
+      type: 'checkbox',
+      title: 'Disable source Vyla VidZee',
+    });
+  });
+
+  test('checks the Vyla provider toggle that is disabled in the config', () => {
+    const vylaClient = { getSources: () => [], getStream: async () => null } as unknown as VylaClient;
+    const vylaSource = new Vyla(fetcher, vylaClient, { key: 'vidlink', label: 'Vidlink' });
+
+    const manifest = buildManifest([vylaSource], [], { 'disableSource_vyla-vidlink': 'on' });
+
+    expect(manifest.config).toContainEqual({
+      key: 'disableSource_vyla-vidlink',
+      type: 'checkbox',
+      title: 'Disable source Vyla Vidlink',
+      default: 'checked',
     });
   });
 

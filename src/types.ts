@@ -32,7 +32,7 @@ export type CustomManifest = Manifest & {
   config: ManifestConfig[];
 };
 
-export type Config = Partial<Record<CountryCode | 'showErrors' | 'includeExternalUrls' | 'mediaFlowProxyUrl' | 'mediaFlowProxyPassword', string> & Record<`disableExtractor_${string}`, string> & Record<`excludeResolution_${string}`, string>>;
+export type Config = Partial<Record<CountryCode | 'showErrors' | 'includeExternalUrls' | 'mediaFlowProxyUrl' | 'mediaFlowProxyPassword', string> & Record<`disableExtractor_${string}`, string> & Record<`excludeResolution_${string}`, string> & Record<`disableSource_${string}`, string>>;
 
 export enum CountryCode {
   multi = 'multi',

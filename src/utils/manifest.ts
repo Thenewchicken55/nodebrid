@@ -4,9 +4,11 @@ import { Config, CountryCode, CustomManifest } from '../types';
 import { CATALOGS } from './catalog';
 import {
   disableExtractorConfigKey,
+  disableSourceConfigKey,
   excludeResolutionConfigKey,
   isExtractorDisabled,
   isResolutionExcluded,
+  isSourceDisabled,
 } from './config';
 import { envGetAppId, envGetAppName } from './env';
 import { flagFromCountryCode, languageFromCountryCode } from './language';
@@ -21,6 +23,7 @@ export const buildManifest = (sources: Source[], extractors: Extractor[], config
     name: envGetAppName(),
     description: 'Streams movies and series directly from public streaming websites. No Debrid service, no P2P.\nConfigure the add-on for additional languages and sources.',
     resources: [
+      'catalog',
       'stream',
     ],
     types: [
@@ -121,6 +124,16 @@ export const buildManifest = (sources: Source[], extractors: Extractor[], config
       type: 'checkbox',
       title: `Disable extractor ${extractor.label}`,
       ...(isExtractorDisabled(config, extractor) && { default: 'checked' }),
+    });
+  });
+
+  // the Vyla pack is loaded asynchronously, so its providers only get their own toggle once they exist
+  sources.filter(source => source.id.startsWith('vyla-')).forEach((source) => {
+    manifest.config.push({
+      key: disableSourceConfigKey(source.id),
+      type: 'checkbox',
+      title: `Disable source ${source.label}`,
+      ...(isSourceDisabled(config, source.id) && { default: 'checked' }),
     });
   });
 

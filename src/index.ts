@@ -13,7 +13,7 @@ import { createSources, Source } from './source';
 import { HomeCine } from './source/HomeCine';
 import { MeineCloud } from './source/MeineCloud';
 import { MostraGuarda } from './source/MostraGuarda';
-import { createVylaSources } from './source/Vyla';
+import { createVylaPack, setVylaStatus } from './source/Vyla';
 import { clearCache, contextFromRequestAndResponse, envGet, envIsProd, Fetcher, StreamResolver } from './utils';
 
 if (envIsProd()) {
@@ -53,15 +53,21 @@ const sources = createSources(fetcher);
 const extractors = createExtractors(fetcher);
 
 // the Vyla pack is ESM-only, so it is loaded asynchronously and added to the shared source list
-void createVylaSources(fetcher)
-  .then((vylaSources) => {
+void createVylaPack(fetcher)
+  .then(({ sources: vylaSources, status }) => {
+    setVylaStatus(status);
     sources.push(...vylaSources);
 
-    if (vylaSources.length) {
-      logger.info(`Enabled ${vylaSources.length} Vyla provider(s): ${vylaSources.map(source => source.label).join(', ')}`);
+    if (status.available) {
+      logger.info(`Enabled ${vylaSources.length} Vyla provider(s): ${status.providers.join(', ')}`);
+    } else {
+      logger.info(`Vyla provider pack disabled: ${status.reason}`);
     }
   })
-  .catch((error: unknown) => logger.warn(`Could not load the Vyla provider pack: ${error}`));
+  .catch((error: unknown) => {
+    setVylaStatus({ available: false, reason: `unexpected error (${error})`, providers: [] });
+    logger.warn(`Could not load the Vyla provider pack: ${error}`);
+  });
 
 const addon = express();
 addon.set('trust proxy', true);
@@ -92,6 +98,13 @@ addon.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
+// log incoming addon requests so client-side issues (e.g. a misconfigured transport URL) are visible
+addon.use((req: Request, _res: Response, next: NextFunction) => {
+  logger.info(`${req.method} ${req.originalUrl} from ip ${req.ip ?? 'unknown'}`);
+
+  next();
+});
+
 const extractorRegistry = new ExtractorRegistry(logger, extractors);
 
 addon.use('/', (new ExtractController(logger, fetcher, extractorRegistry)).router);
@@ -102,11 +115,9 @@ addon.use('/', (new ManifestController(sources, extractors)).router);
 const streamResolver = new StreamResolver(logger, extractorRegistry);
 addon.use('/', (new StreamController(logger, sources, streamResolver)).router);
 
-// error handler needs to stay at the end of the stack
-addon.use((err: Error, _req: Request, _res: Response, next: NextFunction) => {
-  logger.error(`Error: ${err}, cause: ${err.cause}, stack: ${err.stack}`);
-
-  return next(err);
+addon.use((req: Request, res: Response) => {
+  logger.warn(`No route for ${req.method} ${req.originalUrl}`);
+  res.status(404).json({ streams: [], metas: [] });
 });
 
 addon.get('/', (_req: Request, res: Response) => {
@@ -183,6 +194,18 @@ addon.get('/stats', async (_req: Request, res: Response) => {
     fetcher: fetcher.stats(),
     sources: Source.stats(),
   });
+});
+
+addon.use((req: Request, res: Response) => {
+  logger.warn(`No route for ${req.method} ${req.originalUrl}`);
+  res.status(404).json({ streams: [], metas: [] });
+});
+
+// error handler needs to stay at the end of the stack
+addon.use((err: Error, _req: Request, _res: Response, next: NextFunction) => {
+  logger.error(`Error: ${err}, cause: ${err.cause}, stack: ${err.stack}`);
+
+  return next(err);
 });
 
 const port = parseInt(envGet('PORT') || '51546');

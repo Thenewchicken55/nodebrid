@@ -252,6 +252,7 @@ Supported extractors: ",
   "logo": "https://emojiapi.dev/api/v1/clapper_board/256.png",
   "name": "NoDebrid",
   "resources": [
+    "catalog",
     "stream",
   ],
   "types": [

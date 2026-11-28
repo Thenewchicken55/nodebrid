@@ -2,7 +2,18 @@ import { ContentType } from 'stremio-addon-sdk';
 import { createTestContext } from '../test';
 import { FetcherMock } from '../utils';
 import { TmdbId } from '../utils/id';
-import { createVylaClient, createVylaSources, Vyla, VylaClient, VylaProvider, VylaSdkLoader, VylaStream } from './Vyla';
+import {
+  createVylaPack,
+  createVylaSources,
+  DEFAULT_VYLA_PROVIDERS,
+  getVylaStatus,
+  setVylaStatus,
+  Vyla,
+  VylaClient,
+  VylaProvider,
+  VylaSdkLoader,
+  VylaStream,
+} from './Vyla';
 
 const ctx = createTestContext();
 const fetcher = new FetcherMock('/dev/null');
@@ -34,7 +45,7 @@ class MockVylaClient implements VylaClient {
 const createSource = (client: VylaClient, provider: VylaProvider = PROVIDERS[0] as VylaProvider): Vyla =>
   new Vyla(fetcher, client, provider);
 
-const fakeSdkLoader = (): { loadSdk: VylaSdkLoader; constructedWith: { tmdbApiKey: string }[] } => {
+const fakeSdkLoader = (providers: VylaProvider[] = PROVIDERS): { loadSdk: VylaSdkLoader; constructedWith: { tmdbApiKey: string }[] } => {
   const constructedWith: { tmdbApiKey: string }[] = [];
 
   const loadSdk: VylaSdkLoader = async () => ({
@@ -44,7 +55,7 @@ const fakeSdkLoader = (): { loadSdk: VylaSdkLoader; constructedWith: { tmdbApiKe
       }
 
       public getSources(): VylaProvider[] {
-        return PROVIDERS;
+        return providers;
       }
 
       public async getStream(): Promise<VylaStream | null> {
@@ -54,6 +65,19 @@ const fakeSdkLoader = (): { loadSdk: VylaSdkLoader; constructedWith: { tmdbApiKe
   });
 
   return { loadSdk, constructedWith };
+};
+
+const VYLA_ENV_KEYS = ['VYLA_TMDB_API_KEY', 'VYLA_ENABLED', 'VYLA_PROVIDERS'] as const;
+
+const withVylaEnv = (overrides: Partial<Record<typeof VYLA_ENV_KEYS[number], string | undefined>>): void => {
+  VYLA_ENV_KEYS.forEach((key) => {
+    const value = overrides[key];
+    if (value === undefined) {
+      Reflect.deleteProperty(process.env, key);
+    } else {
+      process.env[key] = value;
+    }
+  });
 };
 
 describe('Vyla', () => {
@@ -111,90 +135,144 @@ describe('Vyla', () => {
   });
 });
 
-describe('createVylaClient', () => {
-  const originalTmdbApiKey = process.env['VYLA_TMDB_API_KEY'];
-  const originalEnabled = process.env['VYLA_ENABLED'];
-
+describe('createVylaPack', () => {
   afterEach(() => {
-    if (originalTmdbApiKey === undefined) {
-      delete process.env['VYLA_TMDB_API_KEY'];
-    } else {
-      process.env['VYLA_TMDB_API_KEY'] = originalTmdbApiKey;
-    }
-
-    if (originalEnabled === undefined) {
-      delete process.env['VYLA_ENABLED'];
-    } else {
-      process.env['VYLA_ENABLED'] = originalEnabled;
-    }
+    withVylaEnv({});
   });
 
-  test('returns undefined without a TMDB API key', async () => {
-    delete process.env['VYLA_TMDB_API_KEY'];
+  test('reports a switched off pack', async () => {
+    withVylaEnv({ VYLA_TMDB_API_KEY: 'tmdb-key', VYLA_ENABLED: 'off' });
 
-    expect(await createVylaClient()).toBeUndefined();
+    const pack = await createVylaPack(fetcher, fakeSdkLoader().loadSdk);
+
+    expect(pack.sources).toStrictEqual([]);
+    expect(pack.status).toStrictEqual({
+      available: false,
+      reason: 'VYLA_ENABLED=off',
+      providers: DEFAULT_VYLA_PROVIDERS,
+    });
   });
 
-  test('returns undefined if the provider pack is disabled', async () => {
-    process.env['VYLA_TMDB_API_KEY'] = 'tmdb-key';
-    process.env['VYLA_ENABLED'] = 'off';
+  test('falls back to the bundled SDK loader when no loader is injected', async () => {
+    withVylaEnv({});
 
-    expect(await createVylaClient(fakeSdkLoader().loadSdk)).toBeUndefined();
+    const pack = await createVylaPack(fetcher);
+
+    expect(pack.status.reason).toBe('VYLA_TMDB_API_KEY is not set');
   });
 
-  test('creates a client with the configured TMDB API key', async () => {
-    process.env['VYLA_TMDB_API_KEY'] = 'tmdb-key';
-    delete process.env['VYLA_ENABLED'];
+  test('reports a missing TMDB API key and the configured providers', async () => {
+    withVylaEnv({ VYLA_PROVIDERS: 'vidlink, vidzee' });
+
+    const pack = await createVylaPack(fetcher, fakeSdkLoader().loadSdk);
+
+    expect(pack.sources).toStrictEqual([]);
+    expect(pack.status).toStrictEqual({
+      available: false,
+      reason: 'VYLA_TMDB_API_KEY is not set',
+      providers: ['vidlink', 'vidzee'],
+    });
+  });
+
+  test('reports an SDK that can not be loaded', async () => {
+    withVylaEnv({ VYLA_TMDB_API_KEY: 'tmdb-key' });
+
+    const pack = await createVylaPack(fetcher, async () => {
+      throw new Error('Cannot find module @vyla-entertainment/sdk');
+    });
+
+    expect(pack.status.available).toBe(false);
+    expect(pack.status.reason).toBe('@vyla-entertainment/sdk could not be loaded (Cannot find module @vyla-entertainment/sdk)');
+  });
+
+  test('stringifies a non-Error SDK failure', async () => {
+    withVylaEnv({ VYLA_TMDB_API_KEY: 'tmdb-key' });
+
+    const pack = await createVylaPack(fetcher, () => Promise.reject('boom'));
+
+    expect(pack.status.reason).toBe('@vyla-entertainment/sdk could not be loaded (boom)');
+  });
+
+  test('reports an SDK without enabled providers', async () => {
+    withVylaEnv({ VYLA_TMDB_API_KEY: 'tmdb-key' });
+
+    const pack = await createVylaPack(fetcher, fakeSdkLoader([]).loadSdk);
+
+    expect(pack.status).toStrictEqual({
+      available: false,
+      reason: 'the SDK reports no enabled providers',
+      providers: DEFAULT_VYLA_PROVIDERS,
+    });
+  });
+
+  test('creates one cached source per available provider', async () => {
+    withVylaEnv({ VYLA_TMDB_API_KEY: 'tmdb-key' });
 
     const { loadSdk, constructedWith } = fakeSdkLoader();
-    const client = await createVylaClient(loadSdk);
+    const pack = await createVylaPack(fetcher, loadSdk);
 
-    expect(client?.getSources(false)).toStrictEqual(PROVIDERS);
+    expect(pack.sources.map(source => source.id)).toStrictEqual(['vyla-vidlink', 'vyla-vidzee']);
+    expect(pack.sources.map(source => source.ttl)).toStrictEqual([3600000, 3600000]);
+    expect(pack.status).toStrictEqual({
+      available: true,
+      providers: ['Vyla Vidlink', 'Vyla VidZee'],
+    });
     expect(constructedWith).toStrictEqual([{ tmdbApiKey: 'tmdb-key' }]);
+  });
+
+  test('uses the configured providers and skips unknown or disabled ones', async () => {
+    withVylaEnv({ VYLA_TMDB_API_KEY: 'tmdb-key', VYLA_PROVIDERS: 'vidzee, missing-provider, disabled-one, vidlink' });
+
+    const pack = await createVylaPack(fetcher, fakeSdkLoader().loadSdk);
+
+    expect(pack.sources.map(source => source.id)).toStrictEqual(['vyla-vidzee', 'vyla-vidlink']);
+    expect(pack.sources.map(source => source.label)).toStrictEqual(['Vyla VidZee', 'Vyla Vidlink']);
+    expect(pack.sources.map(source => source.contentTypes)).toStrictEqual<ContentType[][]>([['movie', 'series'], ['movie', 'series']]);
+  });
+
+  test('reports when none of the configured providers is available', async () => {
+    withVylaEnv({ VYLA_TMDB_API_KEY: 'tmdb-key', VYLA_PROVIDERS: 'missing-provider' });
+
+    const pack = await createVylaPack(fetcher, fakeSdkLoader().loadSdk);
+
+    expect(pack.sources).toStrictEqual([]);
+    expect(pack.status).toStrictEqual({
+      available: false,
+      reason: 'none of the configured providers (missing-provider) is available',
+      providers: ['missing-provider'],
+    });
   });
 });
 
 describe('createVylaSources', () => {
-  const originalTmdbApiKey = process.env['VYLA_TMDB_API_KEY'];
-  const originalProviders = process.env['VYLA_PROVIDERS'];
-
   afterEach(() => {
-    if (originalTmdbApiKey === undefined) {
-      delete process.env['VYLA_TMDB_API_KEY'];
-    } else {
-      process.env['VYLA_TMDB_API_KEY'] = originalTmdbApiKey;
-    }
-
-    if (originalProviders === undefined) {
-      delete process.env['VYLA_PROVIDERS'];
-    } else {
-      process.env['VYLA_PROVIDERS'] = originalProviders;
-    }
+    withVylaEnv({});
   });
 
   test('returns no sources without a TMDB API key', async () => {
-    delete process.env['VYLA_TMDB_API_KEY'];
+    withVylaEnv({});
 
     expect(await createVylaSources(fetcher, fakeSdkLoader().loadSdk)).toStrictEqual([]);
+    expect(getVylaStatus().reason).toBe('VYLA_TMDB_API_KEY is not set');
   });
 
-  test('uses the default providers if none are configured', async () => {
-    process.env['VYLA_TMDB_API_KEY'] = 'tmdb-key';
-    delete process.env['VYLA_PROVIDERS'];
+  test('publishes the pack status for the configure page', async () => {
+    withVylaEnv({ VYLA_TMDB_API_KEY: 'tmdb-key' });
 
     const sources = await createVylaSources(fetcher, fakeSdkLoader().loadSdk);
 
     expect(sources.map(source => source.id)).toStrictEqual(['vyla-vidlink', 'vyla-vidzee']);
+    expect(getVylaStatus()).toStrictEqual({ available: true, providers: ['Vyla Vidlink', 'Vyla VidZee'] });
   });
+});
 
-  test('uses the configured providers and skips unknown or disabled ones', async () => {
-    process.env['VYLA_TMDB_API_KEY'] = 'tmdb-key';
-    process.env['VYLA_PROVIDERS'] = 'vidzee, missing-provider, disabled-one, vidlink';
+describe('Vyla status', () => {
+  test('stores the latest pack status for the configure page', () => {
+    setVylaStatus({ available: false, reason: 'not loaded yet', providers: [] });
+    expect(getVylaStatus()).toStrictEqual({ available: false, reason: 'not loaded yet', providers: [] });
 
-    const sources = await createVylaSources(fetcher, fakeSdkLoader().loadSdk);
+    setVylaStatus({ available: true, providers: ['Vyla Vidlink'] });
 
-    expect(sources.map(source => source.id)).toStrictEqual(['vyla-vidzee', 'vyla-vidlink']);
-    expect(sources.map(source => source.label)).toStrictEqual(['Vyla VidZee', 'Vyla Vidlink']);
-    expect(sources.map(source => source.contentTypes)).toStrictEqual<ContentType[][]>([['movie', 'series'], ['movie', 'series']]);
+    expect(getVylaStatus()).toStrictEqual({ available: true, providers: ['Vyla Vidlink'] });
   });
 });

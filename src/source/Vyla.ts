@@ -28,6 +28,31 @@ type VylaSdkConstructor = new (options: { tmdbApiKey: string }) => VylaClient;
 
 export type VylaSdkLoader = () => Promise<{ default: VylaSdkConstructor }>;
 
+export interface VylaStatus {
+  available: boolean;
+  // why the pack is not available, shown on the configure page
+  reason?: string;
+  // provider labels when enabled, provider keys when disabled
+  providers: string[];
+}
+
+export interface VylaPack {
+  sources: Source[];
+  status: VylaStatus;
+}
+
+let vylaStatus: VylaStatus = {
+  available: false,
+  reason: 'the Vyla provider pack has not been loaded yet',
+  providers: [],
+};
+
+export const getVylaStatus = (): VylaStatus => vylaStatus;
+
+export const setVylaStatus = (status: VylaStatus): void => {
+  vylaStatus = status;
+};
+
 // @vyla-entertainment/sdk is ESM-only and uses top-level await, so it can not be required.
 /* istanbul ignore next */
 const loadVylaSdk: VylaSdkLoader = async () => await import('@vyla-entertainment/sdk');
@@ -98,32 +123,68 @@ export class Vyla extends Source {
   };
 }
 
-export const createVylaClient = async (loadSdk: VylaSdkLoader = loadVylaSdk): Promise<VylaClient | undefined> => {
-  const tmdbApiKey = envGet('VYLA_TMDB_API_KEY');
+const requestedProviderKeys = (): string[] => {
+  const configured = (envGet('VYLA_PROVIDERS') ?? '').split(',').map(provider => provider.trim()).filter(Boolean);
 
-  if (!tmdbApiKey || envGet('VYLA_ENABLED') === 'off') {
-    return undefined;
-  }
-
-  const { default: VylaSDK } = await loadSdk();
-
-  return new VylaSDK({ tmdbApiKey });
+  return configured.length ? configured : DEFAULT_VYLA_PROVIDERS;
 };
 
-export const createVylaSources = async (fetcher: Fetcher, loadSdk?: VylaSdkLoader): Promise<Source[]> => {
-  const requestedProviders = (envGet('VYLA_PROVIDERS') ?? '').split(',').map(provider => provider.trim()).filter(Boolean);
-  const requested = requestedProviders.length ? requestedProviders : DEFAULT_VYLA_PROVIDERS;
+const disabledPack = (reason: string): VylaPack => ({
+  sources: [],
+  status: {
+    available: false,
+    reason,
+    providers: requestedProviderKeys(),
+  },
+});
 
-  const client = await createVylaClient(loadSdk);
+export const createVylaPack = async (fetcher: Fetcher, loadSdk: VylaSdkLoader = loadVylaSdk): Promise<VylaPack> => {
+  if (envGet('VYLA_ENABLED') === 'off') {
+    return disabledPack('VYLA_ENABLED=off');
+  }
 
-  if (!client) {
-    return [];
+  const tmdbApiKey = envGet('VYLA_TMDB_API_KEY');
+  if (!tmdbApiKey) {
+    return disabledPack('VYLA_TMDB_API_KEY is not set');
+  }
+
+  let client: VylaClient;
+  try {
+    const { default: VylaSDK } = await loadSdk();
+    client = new VylaSDK({ tmdbApiKey });
+  } catch (error) {
+    return disabledPack(`@vyla-entertainment/sdk could not be loaded (${error instanceof Error ? error.message : String(error)})`);
   }
 
   const available = client.getSources(false);
+  if (!available.length) {
+    return disabledPack('the SDK reports no enabled providers');
+  }
 
-  return requested
+  const requested = requestedProviderKeys();
+
+  const sources = requested
     .map(key => available.find(provider => provider.key === key))
     .filter((provider): provider is VylaProvider => provider !== undefined && !provider.disabled)
     .map(provider => new Vyla(fetcher, client, provider));
+
+  if (!sources.length) {
+    return disabledPack(`none of the configured providers (${requested.join(', ')}) is available`);
+  }
+
+  return {
+    sources,
+    status: {
+      available: true,
+      providers: sources.map(source => source.label),
+    },
+  };
+};
+
+export const createVylaSources = async (fetcher: Fetcher, loadSdk?: VylaSdkLoader): Promise<Source[]> => {
+  const { sources, status } = await createVylaPack(fetcher, loadSdk);
+
+  setVylaStatus(status);
+
+  return sources;
 };

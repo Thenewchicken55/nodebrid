@@ -3,7 +3,7 @@ import { Request, Response, Router } from 'express';
 import { ContentType } from 'stremio-addon-sdk';
 import winston from 'winston';
 import { Source } from '../source';
-import { contextFromRequestAndResponse, envIsProd, Id, ImdbId, StreamResolver, TmdbId } from '../utils';
+import { contextFromRequestAndResponse, envIsProd, Id, ImdbId, isSourceDisabled, StreamResolver, TmdbId } from '../utils';
 
 export class StreamController {
   public readonly router: Router;
@@ -44,7 +44,8 @@ export class StreamController {
 
     this.logger.info(`Search stream for type "${type}" and id "${rawId}" for ip ${ctx.ip}`, ctx);
 
-    const sources = this.sources.filter(source => source.countryCodes.filter(countryCode => countryCode in ctx.config).length);
+    const sources = this.sources.filter(source => !isSourceDisabled(ctx.config, source.id)
+      && source.countryCodes.filter(countryCode => countryCode in ctx.config).length);
 
     let mutex = this.locks.get(rawId);
     if (!mutex) {
