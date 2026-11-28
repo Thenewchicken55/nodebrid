@@ -131,7 +131,7 @@ Per-user options (languages, source toggles, resolution filters, MediaFlow Proxy
 - **`RgShows`:** Detects shared datacenter IPs and may block public cloud instances.
 - **`VidSrc`:** Currently returns no streams upstream due to token/captcha gating.
 - **HDHub4u `hubcdn.wiki` links:** "Instant⚡" mirror links expire within minutes behind Cloudflare and are omitted.
-- **Vyla token expiry:** Vyla provider URLs are tokenized and cached for 1 hour.
+- **Vyla playback checks:** Before caching and listing Vyla links, the add-on checks the media URL and the first variant of HLS master playlists. A link that fails or times out is omitted. If your add-on host cannot reach media that your player can, set `VYLA_PLAYBACK_CHECK=off` to skip the checks. Vyla provider URLs are tokenized and cached for 1 hour.
 
 ## Legal
 
