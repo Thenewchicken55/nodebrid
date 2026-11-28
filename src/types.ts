@@ -1,4 +1,4 @@
-import { Manifest, ManifestConfig } from 'stremio-addon-sdk';
+import { Manifest, ManifestConfig, Subtitle } from 'stremio-addon-sdk';
 
 export type NonEmptyArray<T> = [T, ...T[]];
 
@@ -130,4 +130,5 @@ export interface UrlResult {
   meta?: Meta;
   notWebReady?: boolean;
   requestHeaders?: Record<string, string>;
+  subtitles?: Subtitle[];
 }

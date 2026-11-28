@@ -2,7 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { Readable } from 'node:stream';
 import axios, { AxiosHeaders, AxiosInstance, AxiosRequestConfig, LookupAddress } from 'axios';
 import { Format } from '../types';
-import { checkVylaPlayback } from './VylaPlayback';
+import { checkVylaPlayback, checkVylaSubtitle } from './VylaPlayback';
 
 jest.mock('node:dns/promises');
 jest.mock('axios', () => ({
@@ -146,4 +146,16 @@ test('pins connections to public DNS results', async () => {
   const resolveHost = optionsAt(0).lookup as (hostname: string) => Promise<LookupAddress[]>;
   await expect(resolveHost(url.hostname)).resolves.toStrictEqual([publicAddress]);
   await expect(resolveHost(url.hostname)).rejects.toThrow('No public address');
+});
+
+test.each([
+  [200, '\uFEFFWEBVTT\n\n00:00.000 --> 00:01.000\nHello', true],
+  [200, '1\r\n00:00:02,000 --> 00:00:04,000\r\nHello', true],
+  [200, '#EXTM3U\n#EXTINF:5,\nsubtitle-segment.vtt', false],
+  [403, 'WEBVTT', false],
+])('checks subtitle content without playback headers (HTTP %d, %j)', async (status, body, ok) => {
+  get.mockResolvedValueOnce(response(status, body));
+
+  await expect(checkVylaSubtitle(url, new AbortController().signal)).resolves.toBe(ok);
+  expect(optionsAt(0).headers.toJSON()).toEqual({});
 });

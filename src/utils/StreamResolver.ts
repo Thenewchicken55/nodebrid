@@ -160,6 +160,7 @@ export class StreamResolver {
           return {
             ...this.buildUrl(urlResult),
             name: this.buildName(ctx, urlResult),
+            ...(urlResult.subtitles !== undefined && { subtitles: urlResult.subtitles }),
             title: [
               this.buildTitle(ctx, urlResult),
               ...(browserAudioUnsafe ? ['🎧 Lossy surround audio (DD/DTS) may not play in web browsers — use the desktop app for sound.'] : []),
@@ -202,6 +203,7 @@ export class StreamResolver {
         ...(resolved.height !== undefined && { height: resolved.height }),
       },
       ...(resolved.requestHeaders !== undefined && { requestHeaders: resolved.requestHeaders }),
+      ...(resolved.subtitles !== undefined && { subtitles: resolved.subtitles }),
     };
   };
 

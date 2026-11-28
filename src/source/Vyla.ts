@@ -1,9 +1,10 @@
-import { ContentType } from 'stremio-addon-sdk';
+import { ContentType, Subtitle } from 'stremio-addon-sdk';
 import { NotFoundError } from '../error';
 import { Context, CountryCode, Format } from '../types';
 import { envGet, Fetcher, getTmdbId, Id } from '../utils';
-import { Source, SourceResult } from './Source';
+import { ResolvedStream, Source, SourceResult } from './Source';
 import { checkVylaPlayback } from './VylaPlayback';
+import { getVylaStreamSubtitles, getVylaTitleSubtitles, VylaSubtitleClient, VylaSubtitleTrack } from './VylaSubtitles';
 
 export const DEFAULT_VYLA_PROVIDERS = ['vidlink', 'vidzee', 'netmirror', 'showbox', 'vidapi'];
 
@@ -19,9 +20,10 @@ export interface VylaStream {
   quality?: string;
   type?: string;
   headers?: Record<string, string>;
+  subtitles?: VylaSubtitleTrack[];
 }
 
-export interface VylaClient {
+export interface VylaClient extends VylaSubtitleClient {
   getSources(excludeDisabled?: boolean): VylaProvider[];
   getStream(key: string, id: string, season?: number | null, episode?: number | null, clientIP?: string): Promise<VylaStream | { allUrls: VylaStream[] } | null>;
 }
@@ -88,7 +90,7 @@ export class Vyla extends Source {
   private readonly checkPlayback = envGet('VYLA_PLAYBACK_CHECK') !== 'off';
 
   protected override get cacheNamespace(): string {
-    return `${this.id}_playback-v1-${this.checkPlayback}`;
+    return `${this.id}_playback-v2-${this.checkPlayback}`;
   }
 
   public constructor(fetcher: Fetcher, client: VylaClient, provider: VylaProvider) {
@@ -111,28 +113,44 @@ export class Vyla extends Source {
 
     const candidates = 'allUrls' in result ? result.allUrls : [result];
 
-    const results = (await Promise.all(candidates.map(candidate => this.resolveCandidate(candidate))))
-      .filter((candidate): candidate is SourceResult => candidate !== undefined);
+    if (!candidates.length) {
+      return [];
+    }
 
-    if (candidates.length && !results.length) {
+    const [checked, titleSubtitles] = await Promise.all([
+      Promise.all(candidates.map(candidate => this.resolveCandidate(candidate))),
+      getVylaTitleSubtitles(this.client, tmdbId),
+    ]);
+    const results = checked.filter(candidate => candidate !== undefined);
+
+    if (!results.length) {
       throw new Error('No Vyla stream passed playback validation');
     }
 
-    return results;
+    return results.map(({ result, subtitles }) => {
+      const combined = [...new Map([...titleSubtitles, ...subtitles].map(subtitle => [subtitle.url, subtitle])).values()];
+      return {
+        ...result,
+        ...(combined.length && { resolved: { ...result.resolved, subtitles: combined } }),
+      };
+    });
   };
 
-  private async resolveCandidate(stream: VylaStream): Promise<SourceResult | undefined> {
+  private async resolveCandidate(stream: VylaStream): Promise<{ result: SourceResult & { resolved: ResolvedStream }; subtitles: Subtitle[] } | undefined> {
     try {
       const url = new URL(stream.url);
       const format = stream.type === 'hls' || /\.m3u8?$/i.test(url.pathname) ? Format.hls : Format.mp4;
-      const checkedFormat = this.checkPlayback ? await checkVylaPlayback(url, format, stream.headers) : format;
-      return checkedFormat && this.toSourceResult(stream, url, checkedFormat);
+      const [checkedFormat, subtitles] = await Promise.all([
+        this.checkPlayback ? checkVylaPlayback(url, format, stream.headers) : format,
+        stream.subtitles ? getVylaStreamSubtitles(stream.subtitles) : [],
+      ]);
+      return checkedFormat && { result: this.toSourceResult(stream, url, checkedFormat), subtitles };
     } catch {
       return undefined;
     }
   }
 
-  private toSourceResult(stream: VylaStream, url: URL, format: Format): SourceResult {
+  private toSourceResult(stream: VylaStream, url: URL, format: Format): SourceResult & { resolved: ResolvedStream } {
     const height = heightFromQuality(stream.quality);
 
     return {
