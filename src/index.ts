@@ -112,7 +112,13 @@ addon.use('/', (new CatalogController(logger, fetcher)).router);
 addon.use('/', (new ConfigureController(sources, extractors)).router);
 addon.use('/', (new ManifestController(sources, extractors)).router);
 
-const streamResolver = new StreamResolver(logger, extractorRegistry);
+let subtitleSdk: Promise<InstanceType<typeof import('@vyla-entertainment/sdk').default>> | undefined;
+const streamResolver = new StreamResolver(logger, extractorRegistry, {
+  async getSubtitles(id, season, episode) {
+    subtitleSdk ??= import('@vyla-entertainment/sdk').then(({ default: SDK }) => new SDK());
+    return (await subtitleSdk).getSubtitles(id, season, episode);
+  },
+});
 addon.use('/', (new StreamController(logger, sources, streamResolver)).router);
 
 addon.use((req: Request, res: Response) => {

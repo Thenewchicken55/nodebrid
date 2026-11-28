@@ -14,10 +14,12 @@ import { RgShows } from '../source/RgShows';
 import { VidSrc } from '../source/VidSrc';
 import { VixSrc } from '../source/VixSrc';
 import { createTestContext } from '../test';
-import { BlockedReason, CountryCode, Format, UrlResult } from '../types';
+import { BlockedReason, CountryCode, Format, InternalUrlResult, UrlResult } from '../types';
 import { FetcherMock } from './FetcherMock';
 import { ImdbId, TmdbId } from './id';
+import * as mediaProbe from './MediaProbe';
 import { StreamResolver } from './StreamResolver';
+import { getTitleSubtitles } from './Subtitles';
 
 const logger = winston.createLogger({ transports: [new winston.transports.Console({ level: 'nope' })] });
 const fetcher = new FetcherMock(`${__dirname}/__fixtures__/StreamResolver`);
@@ -29,6 +31,63 @@ const mostraGuarda = new MostraGuarda(fetcher);
 const vidSrc = new VidSrc();
 
 describe('resolve', () => {
+  test('enriches non-Vyla extracted streams without waiting for a pending title lookup', async () => {
+    const titleUrl = 'https://captions.example.com/title.srt';
+    const nativeUrl = 'https://captions.example.com/native.vtt';
+    const deniedUrl = 'https://captions.example.com/denied.vtt';
+    const titleTracks = Promise.withResolvers<{ file: string; label: string }[]>();
+    const client = { getSubtitles: jest.fn(() => titleTracks.promise) };
+    const id = new ImdbId('tt123456789', 1, 2);
+
+    class SubtitleSource extends Source {
+      public readonly id = 'caption-fixture-source';
+      public readonly label = 'Caption fixture';
+      public readonly contentTypes: ContentType[] = ['series'];
+      public readonly countryCodes = [CountryCode.de];
+      public readonly baseUrl = 'https://example.com';
+
+      protected async handleInternal(): Promise<SourceResult[]> {
+        return [{ url: new URL(this.baseUrl), meta: { countryCodes: this.countryCodes } }];
+      }
+    }
+
+    class SubtitleExtractor extends Extractor {
+      public readonly id = 'caption-fixture-extractor';
+      public readonly label = 'Caption extractor';
+
+      public supports(): boolean { return true; }
+
+      protected async extractInternal(): Promise<InternalUrlResult[]> {
+        return [
+          { url: new URL('https://example.com/1.mp4'), format: Format.mp4, subtitles: [
+            { url: nativeUrl, language: 'de' }, { url: deniedUrl, language: 'en' },
+          ] },
+          { url: new URL('https://example.com/2.mp4'), format: Format.mp4 },
+          { url: new URL('https://example.com/external'), format: Format.unknown, isExternal: true },
+        ];
+      }
+    }
+
+    const subtitleProbe = jest.spyOn(mediaProbe, 'checkSubtitle')
+      .mockImplementation(async url => url.href !== deniedUrl);
+    try {
+      const resolver = new StreamResolver(logger, new ExtractorRegistry(logger, [new SubtitleExtractor(fetcher)]), client);
+      const sources = [new SubtitleSource()];
+      const first = await resolver.resolve(ctx, sources, 'series', id);
+      expect(first.ttl).toBeUndefined();
+      expect(first.streams.map(stream => stream.subtitles?.map(track => track.url))).toEqual([[nativeUrl], undefined, undefined]);
+
+      titleTracks.resolve([{ file: titleUrl, label: 'EN' }]);
+      await getTitleSubtitles(client, id);
+      const second = await resolver.resolve(ctx, sources, 'series', id);
+      expect(second.streams.map(stream => stream.subtitles?.map(track => track.url))).toEqual([[titleUrl, nativeUrl], [titleUrl], undefined]);
+      expect(client.getSubtitles).toHaveBeenCalledTimes(1);
+      expect(client.getSubtitles).toHaveBeenCalledWith('tt123456789', 1, 2);
+    } finally {
+      subtitleProbe.mockRestore();
+    }
+  });
+
   test('returns info as stream if no sources were configured', async () => {
     const streamResolver = new StreamResolver(logger, new ExtractorRegistry(logger, createExtractors(fetcher)));
 

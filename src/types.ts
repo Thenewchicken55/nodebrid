@@ -1,4 +1,4 @@
-import { Manifest, ManifestConfig, Subtitle } from 'stremio-addon-sdk';
+import { Manifest, ManifestConfig } from 'stremio-addon-sdk';
 
 export type NonEmptyArray<T> = [T, ...T[]];
 
@@ -108,6 +108,14 @@ export enum Format {
   unknown = 'unknown',
 }
 
+export interface SubtitleTrack {
+  file?: string;
+  url?: string;
+  label?: string;
+  language?: string;
+  name?: string;
+}
+
 export interface InternalUrlResult {
   url: URL;
   format: Format;
@@ -117,6 +125,7 @@ export interface InternalUrlResult {
   label?: string;
   meta?: Meta;
   requestHeaders?: Record<string, string>;
+  subtitles?: SubtitleTrack[];
 }
 
 export interface UrlResult {
@@ -130,5 +139,5 @@ export interface UrlResult {
   meta?: Meta;
   notWebReady?: boolean;
   requestHeaders?: Record<string, string>;
-  subtitles?: Subtitle[];
+  subtitles?: SubtitleTrack[];
 }

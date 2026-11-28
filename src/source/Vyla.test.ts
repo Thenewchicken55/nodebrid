@@ -5,6 +5,7 @@ import { createTestContext } from '../test';
 import { Format } from '../types';
 import { FetcherMock, StreamResolver } from '../utils';
 import { TmdbId } from '../utils/id';
+import { checkSubtitle, checkVylaPlayback } from '../utils/MediaProbe';
 import {
   createVylaPack,
   createVylaSources,
@@ -17,9 +18,7 @@ import {
   VylaSdkLoader,
   VylaStream,
 } from './Vyla';
-import { checkVylaPlayback, checkVylaSubtitle } from './VylaPlayback';
-
-jest.mock('./VylaPlayback');
+jest.mock('../utils/MediaProbe');
 
 const ctx = createTestContext();
 const fetcher = new FetcherMock('/dev/null');
@@ -211,9 +210,9 @@ describe('Vyla', () => {
       ] },
       { url: 'https://cdn.example.com/b.mp4' },
     );
-    jest.mocked(checkVylaSubtitle).mockImplementation(async url => url.href !== deniedUrl);
+    jest.mocked(checkSubtitle).mockImplementation(async url => url.href !== deniedUrl);
     const logger = winston.createLogger({ silent: true });
-    const resolver = new StreamResolver(logger, new ExtractorRegistry(logger, []));
+    const resolver = new StreamResolver(logger, new ExtractorRegistry(logger, []), client);
     const sources = [createSource(client), createSource(client, PROVIDERS[1])];
 
     const { streams } = await resolver.resolve(ctx, sources, 'series', new TmdbId(305, 2, 3));

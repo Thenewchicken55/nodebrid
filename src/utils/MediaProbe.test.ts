@@ -2,7 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { Readable } from 'node:stream';
 import axios, { AxiosHeaders, AxiosInstance, AxiosRequestConfig, LookupAddress } from 'axios';
 import { Format } from '../types';
-import { checkVylaPlayback, checkVylaSubtitle } from './VylaPlayback';
+import { checkSubtitle, checkVylaPlayback } from './MediaProbe';
 
 jest.mock('node:dns/promises');
 jest.mock('axios', () => ({
@@ -39,6 +39,15 @@ test('uses a streamed non-proxied request, accepts range and ordinary success, a
   await expect(checkVylaPlayback(url, Format.mp4)).resolves.toBe(Format.mp4);
   expect(optionsAt(0).headers.toJSON()).toEqual({ Referer: 'https://example.com/', Range: 'bytes=0-4095' });
   expect(partial.data.destroyed).toBe(true);
+});
+
+test('does not follow subtitle redirects that would send credentials', async () => {
+  get.mockResolvedValueOnce(response(302, '', { location: 'https://user:password@cdn.example.com/caption.vtt' }));
+  await expect(checkSubtitle(url, new AbortController().signal)).resolves.toBe(false);
+  expect(get).toHaveBeenCalledTimes(1);
+  get.mockResolvedValueOnce(response(302, '', { location: 'https://:password@cdn.example.com/caption.vtt' }));
+  await expect(checkSubtitle(url, new AbortController().signal)).resolves.toBe(false);
+  expect(get).toHaveBeenCalledTimes(2);
 });
 
 test.each([200, 206])('requires MP4 bytes even with HTTP %d', async (status) => {
@@ -156,6 +165,6 @@ test.each([
 ])('checks subtitle content without playback headers (HTTP %d, %j)', async (status, body, ok) => {
   get.mockResolvedValueOnce(response(status, body));
 
-  await expect(checkVylaSubtitle(url, new AbortController().signal)).resolves.toBe(ok);
+  await expect(checkSubtitle(url, new AbortController().signal)).resolves.toBe(ok);
   expect(optionsAt(0).headers.toJSON()).toEqual({});
 });

@@ -1,21 +1,13 @@
 import { createHash } from 'node:crypto';
 import { CacheableMemory } from 'cacheable';
 import { Subtitle } from 'stremio-addon-sdk';
-import { CountryCode } from '../types';
-import { TmdbId } from '../utils/id';
-import { iso639FromCountryCode, languageFromCountryCode } from '../utils/language';
-import { checkVylaSubtitle } from './VylaPlayback';
+import { CountryCode, SubtitleTrack } from '../types';
+import { Id } from './id';
+import { iso639FromCountryCode, languageFromCountryCode } from './language';
+import { checkSubtitle } from './MediaProbe';
 
-export interface VylaSubtitleTrack {
-  file?: string;
-  url?: string;
-  label?: string;
-  language?: string;
-  name?: string;
-}
-
-export interface VylaSubtitleClient {
-  getSubtitles?(id: string, season?: number | null, episode?: number | null): Promise<VylaSubtitleTrack[]>;
+export interface SubtitleClient {
+  getSubtitles(id: string, season?: number | null, episode?: number | null): Promise<SubtitleTrack[]>;
 }
 
 const languages = new Map<string, string>([
@@ -34,8 +26,8 @@ const toLanguage = (label: string): string => {
   return languages.get(key) ?? languages.get(tonedDown) ?? (/^[a-z]{3}$/.test(tonedDown) ? tonedDown : label);
 };
 
-const loadTracks = async (work: () => Promise<VylaSubtitleTrack[]>, signal: AbortSignal): Promise<VylaSubtitleTrack[]> => {
-  const timedOut = new Promise<VylaSubtitleTrack[]>(resolve => signal.addEventListener('abort', () => resolve([]), { once: true }));
+const loadTracks = async (work: () => Promise<SubtitleTrack[]>, signal: AbortSignal): Promise<SubtitleTrack[]> => {
+  const timedOut = new Promise<SubtitleTrack[]>(resolve => signal.addEventListener('abort', () => resolve([]), { once: true }));
   try {
     return await Promise.race([work(), timedOut]);
   } catch {
@@ -43,7 +35,7 @@ const loadTracks = async (work: () => Promise<VylaSubtitleTrack[]>, signal: Abor
   }
 };
 
-const validateTracks = async (tracks: VylaSubtitleTrack[], signal: AbortSignal): Promise<Subtitle[]> => {
+const validateTracks = async (tracks: SubtitleTrack[], signal: AbortSignal): Promise<Subtitle[]> => {
   if (signal.aborted) {
     return [];
   }
@@ -71,7 +63,7 @@ const validateTracks = async (tracks: VylaSubtitleTrack[], signal: AbortSignal):
 
   const results = await Promise.all([...primary.values(), ...alternates].slice(0, 24).map(async ({ url, lang }) => {
     try {
-      if (!await checkVylaSubtitle(url, signal)) {
+      if (!await checkSubtitle(url, signal)) {
         return undefined;
       }
       return { id: createHash('sha256').update(url.href).digest('hex'), url: url.href, lang };
@@ -83,16 +75,12 @@ const validateTracks = async (tracks: VylaSubtitleTrack[], signal: AbortSignal):
   return results.filter(subtitle => subtitle !== undefined);
 };
 
-export const getVylaStreamSubtitles = async (tracks: VylaSubtitleTrack[]): Promise<Subtitle[]> =>
+export const getStreamSubtitles = async (tracks: SubtitleTrack[]): Promise<Subtitle[]> =>
   validateTracks(tracks, AbortSignal.timeout(2500));
 
-const lookups = new WeakMap<VylaSubtitleClient, CacheableMemory>();
+const lookups = new WeakMap<SubtitleClient, CacheableMemory>();
 
-export const getVylaTitleSubtitles = async (client: VylaSubtitleClient, id: TmdbId): Promise<Subtitle[]> => {
-  if (!client.getSubtitles) {
-    return [];
-  }
-
+export const getTitleSubtitles = async (client: SubtitleClient, id: Id): Promise<Subtitle[]> => {
   let cache = lookups.get(client);
   if (!cache) {
     cache = new CacheableMemory({ lruSize: 256, useClone: false });
@@ -106,9 +94,10 @@ export const getVylaTitleSubtitles = async (client: VylaSubtitleClient, id: Tmdb
   }
 
   const { getSubtitles } = client;
-  const signal = AbortSignal.timeout(2500);
+  const signal = AbortSignal.timeout(9000);
   const pending = loadTracks(() => getSubtitles.call(client, `${id.id}`, id.season ?? null, id.episode ?? null), signal)
-    .then(tracks => validateTracks(tracks, signal));
+    .then(tracks => validateTracks(tracks, signal))
+    .catch(() => []);
   cache.set(key, pending, 60000);
   return pending;
 };

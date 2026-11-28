@@ -25,7 +25,7 @@ const isPublic = (address: string, family: number): boolean => family === 4
 const publicLookup = async (hostname: string) => {
   const addresses = (await lookup(hostname, { all: true })).filter(({ address, family }) => isPublic(address, family));
   if (!addresses.length) {
-    throw new Error('No public address for Vyla playback check');
+    throw new Error('No public address for media probe');
   }
 
   return addresses;
@@ -34,7 +34,7 @@ const publicLookup = async (hostname: string) => {
 const readProbe = async (url: URL, headers: InstanceType<typeof AxiosHeaders>, signal: AbortSignal, detectPlaylist: boolean, maxBytes = maxPlaylistBytes, redirects = 0): Promise<{ url: URL; text: string } | undefined> => {
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
   const ipVersion = isIP(hostname);
-  if (!['http:', 'https:'].includes(url.protocol) || (ipVersion !== 0 && !isPublic(hostname, ipVersion))) {
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || (ipVersion !== 0 && !isPublic(hostname, ipVersion))) {
     return;
   }
 
@@ -75,7 +75,7 @@ const readProbe = async (url: URL, headers: InstanceType<typeof AxiosHeaders>, s
   }
 };
 
-export const checkVylaSubtitle = async (url: URL, signal: AbortSignal): Promise<boolean> => {
+export const checkSubtitle = async (url: URL, signal: AbortSignal): Promise<boolean> => {
   const subtitle = await readProbe(url, new AxiosHeaders(), signal, false, 1024);
   return subtitle !== undefined && (/^WEBVTT(?:\s|$)/.test(subtitle.text) || /^\d+\s*\r?\n\d{2}:\d{2}:\d{2}[,.]\d{3}\s+-->/.test(subtitle.text));
 };

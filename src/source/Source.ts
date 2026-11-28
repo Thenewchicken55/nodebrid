@@ -1,7 +1,7 @@
 import { Cacheable, CacheableMemory, Keyv } from 'cacheable';
-import { ContentType, Subtitle } from 'stremio-addon-sdk';
+import { ContentType } from 'stremio-addon-sdk';
 import { NotFoundError } from '../error';
-import { Context, CountryCode, Format, Meta } from '../types';
+import { Context, CountryCode, Format, Meta, SubtitleTrack } from '../types';
 import { createKeyvSqlite, Id } from '../utils';
 
 export interface ResolvedStream {
@@ -9,7 +9,7 @@ export interface ResolvedStream {
   label: string;
   height?: number;
   requestHeaders?: Record<string, string>;
-  subtitles?: Subtitle[];
+  subtitles?: SubtitleTrack[];
 }
 
 export interface SourceResult {
