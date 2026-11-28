@@ -22,6 +22,7 @@ import { VidSrc } from './VidSrc';
 import { Vidy } from './Vidy';
 import { VidLink } from './VidLink';
 import { VidKing } from './VidKing';
+import { VidFast } from './VidFast';
 import { VixSrc } from './VixSrc';
 
 export * from './Source';
@@ -38,6 +39,7 @@ export const createSources = (fetcher: Fetcher): Source[] => {
     new Vidy(),
     new VidLink(),
     new VidKing(),
+    new VidFast(),
     new RgShows(fetcher),
     // AL
     new Kokoshka(fetcher),
