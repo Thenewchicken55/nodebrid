@@ -154,20 +154,29 @@ export class StreamResolver {
           // Remove duplicate URLs
           index === self.findIndex(t => t.url.href === urlResult.url.href),
         )
-        .map(urlResult => ({
-          ...this.buildUrl(urlResult),
-          name: this.buildName(ctx, urlResult),
-          title: this.buildTitle(ctx, urlResult),
-          behaviorHints: {
-            bingeGroup: `nodebrid-${urlResult.meta?.sourceId}-${urlResult.meta?.extractorId}-${urlResult.meta?.countryCodes?.join('_')}`,
-            ...(urlResult.format !== Format.mp4 && { notWebReady: true }),
-            ...(urlResult.requestHeaders !== undefined && {
-              notWebReady: true,
-              proxyHeaders: { request: urlResult.requestHeaders },
-            }),
-            ...(urlResult.meta?.bytes && { videoSize: urlResult.meta.bytes }),
-          },
-        })),
+        .map((urlResult) => {
+          const browserAudioUnsafe = this.hasBrowserUnsafeAudio(urlResult);
+
+          return {
+            ...this.buildUrl(urlResult),
+            name: this.buildName(ctx, urlResult),
+            title: [
+              this.buildTitle(ctx, urlResult),
+              ...(browserAudioUnsafe ? ['🎧 Lossy surround audio (DD/DTS) may not play in web browsers — use the desktop app for sound.'] : []),
+            ].join('\n'),
+            behaviorHints: {
+              bingeGroup: `nodebrid-${urlResult.meta?.sourceId}-${urlResult.meta?.extractorId}-${urlResult.meta?.countryCodes?.join('_')}`,
+              ...(urlResult.format !== Format.mp4 && { notWebReady: true }),
+              ...(urlResult.requestHeaders !== undefined && {
+                notWebReady: true,
+                proxyHeaders: { request: urlResult.requestHeaders },
+              }),
+              // browsers cannot decode AC3/E-AC3/DTS/TrueHD, so these play silently in the web client
+              ...(browserAudioUnsafe && { notWebReady: true }),
+              ...(urlResult.meta?.bytes && { videoSize: urlResult.meta.bytes }),
+            },
+          };
+        }),
     );
 
     const ttl = sourceErrorCount === 0 ? this.determineTtl(urlResults) : undefined;
@@ -238,6 +247,13 @@ export class StreamResolver {
 
     return name;
   };
+
+  // release filenames advertise the audio codec; DD/DTS-family codecs decode in mpv but not in browsers
+  private hasBrowserUnsafeAudio(urlResult: UrlResult): boolean {
+    const text = `${urlResult.meta?.title ?? ''} ${urlResult.label}`;
+
+    return /\b(DD[25]\.\d|DDP|DD\+|EAC3|AC3|Atmos|DTS(?:-?HD)?|TrueHD)\b/i.test(text);
+  }
 
   private buildTitle(ctx: Context, urlResult: UrlResult): string {
     const titleLines = [];
