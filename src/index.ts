@@ -208,7 +208,14 @@ addon.use((err: Error, _req: Request, _res: Response, next: NextFunction) => {
   return next(err);
 });
 
-const port = parseInt(envGet('PORT') || '51546');
-addon.listen(port, () => {
-  logger.info(`Add-on Repository URL: http://127.0.0.1:${port}/manifest.json`);
-});
+// Export for Vercel's @vercel/node serverless runtime.  When running standalone the
+// listen() call below starts the HTTP server as usual.
+export default addon;
+
+/* istanbul ignore next */
+if (!process.env['VERCEL']) {
+  const port = parseInt(envGet('PORT') || '51546');
+  addon.listen(port, () => {
+    logger.info(`Add-on Repository URL: http://127.0.0.1:${port}/manifest.json`);
+  });
+}
