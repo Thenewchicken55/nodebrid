@@ -153,6 +153,17 @@ test('counts numbered Danish variants as one language so Spanish gets a probe', 
   expect(subtitles.slice(2).every(track => track.lang === 'dan')).toBe(true);
 });
 
+test.each([
+  ['English Hi3', 'eng'],
+  ['English CC 2', 'eng'],
+  ['English - SDH4 (WebVTT)', 'eng'],
+  ['Danish hearing-impaired 12', 'dan'],
+  ['Spanish forced SDH2', 'spa'],
+])('strips trailing caption markers and numbers from %s', async (label, lang) => {
+  const subtitles = await getStreamSubtitles([{ url: url('marked'), label }]);
+  expect(subtitles[0]).toMatchObject({ lang });
+});
+
 test('deduplicates subtitle lookups per client and distinguishes movies and episodes', async () => {
   const getSubtitles = jest.fn(async () => [{ file: url('title'), label: 'EN' }]);
   const client = { getSubtitles };

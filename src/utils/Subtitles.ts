@@ -65,7 +65,11 @@ for (const code of Object.values(CountryCode).filter(code => code !== CountryCod
 }
 
 const toLanguage = (label: string): string => {
-  const base = label.replace(/\s*[[(].*$/, '').replace(/\s+(?:cc|hi|sdh)$/i, '').replace(/\d+$/, '').trim();
+  const decoration = /(?:\d+|[\s_-]+(?:hearing[\s-]+impaired|forced|sdh|cc|hi))$/i;
+  let base = label.replace(/\s*[[(].*$/, '').trim();
+  while (decoration.test(base)) {
+    base = base.replace(decoration, '').trimEnd();
+  }
   const key = base.toLowerCase();
   const tonedDown = key.split(/[-_]/)[0] as string;
   return languages.get(key) ?? languages.get(tonedDown) ?? (/^[a-z]{3}$/.test(tonedDown) ? tonedDown : base || label);
