@@ -222,3 +222,68 @@ describe('catalog handler', () => {
     expect(json).not.toHaveBeenCalled();
   });
 });
+
+describe('catalog handler without a TMDB token', () => {
+  const token = process.env['TMDB_ACCESS_TOKEN'];
+
+  beforeEach(() => {
+    delete process.env['TMDB_ACCESS_TOKEN'];
+  });
+
+  afterEach(() => {
+    process.env['TMDB_ACCESS_TOKEN'] = token;
+  });
+
+  const mockCinemeta = (metas: Record<string, unknown>[]): jest.SpyInstance => {
+    return jest.spyOn(fetcher, 'json').mockResolvedValue({ metas });
+  };
+
+  test('serves a public Cinemeta catalog page with IMDb metas', async () => {
+    const json = mockCinemeta([
+      { id: 'tt0111161', name: 'The Shawshank Redemption', releaseInfo: '1994', poster: 'https://images.metahub.space/poster/medium/tt0111161/img' },
+      { id: 'tt0000000' },
+    ]);
+
+    const { status, headers, body } = await getJson('/catalog/movie/nodebrid-trending-movies.json?skip=20');
+
+    expect(status).toBe(200);
+    expect(headers.get('content-type')).toContain('application/json');
+    expect(headers.get('cache-control')).toBe('public, max-age=3600');
+    expect(body).toEqual({
+      metas: [{
+        id: 'tt0111161',
+        type: 'movie',
+        name: 'The Shawshank Redemption',
+        poster: 'https://images.metahub.space/poster/medium/tt0111161/img',
+        posterShape: 'regular',
+        releaseInfo: '1994',
+      }],
+    });
+
+    const url = json.mock.calls[0]?.[1] as URL;
+    expect(url.host).toBe('v3-cinemeta.strem.io');
+    expect(url.pathname).toBe('/catalog/movie/year/skip=20.json');
+  });
+
+  test('searches through Cinemeta when no token is set', async () => {
+    const json = mockCinemeta([{ id: 'tt0111161', name: 'The Shawshank Redemption' }]);
+
+    const { status, body } = await getJson('/catalog/movie/nodebrid-search-movies/search=shawshank.json');
+
+    expect(status).toBe(200);
+    // parsed response objects come from another realm, so toEqual (not toStrictEqual) compares them
+    expect(body.metas).toEqual([{ id: 'tt0111161', type: 'movie', name: 'The Shawshank Redemption' }]);
+
+    const url = json.mock.calls[0]?.[1] as URL;
+    expect(url.pathname).toBe('/catalog/movie/top/search=shawshank.json');
+  });
+
+  test('degrades to empty metas when Cinemeta fails', async () => {
+    jest.spyOn(fetcher, 'json').mockRejectedValue(new Error('Cinemeta is down'));
+
+    const { status, body } = await getJson('/catalog/series/nodebrid-top-rated-series.json');
+
+    expect(status).toBe(502);
+    expect(body).toEqual({ metas: [] });
+  });
+});

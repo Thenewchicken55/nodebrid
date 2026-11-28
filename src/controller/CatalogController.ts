@@ -2,8 +2,9 @@ import { Request, Response, Router } from 'express';
 import { MetaDetail } from 'stremio-addon-sdk';
 import winston from 'winston';
 import { CatalogType } from '../types';
-import { contextFromRequestAndResponse, Fetcher, findImdbId, getTmdbCatalogPage, searchTmdbPage } from '../utils';
-import { CATALOG_PAGE_SIZE, CATALOGS, toMetaPreview } from '../utils/catalog';
+import { contextFromRequestAndResponse, Fetcher, findImdbId, getCinemetaCatalogPage, getTmdbCatalogPage, searchTmdbPage } from '../utils';
+import { CATALOG_PAGE_SIZE, CatalogDefinition, CATALOGS, toMetaPreview } from '../utils/catalog';
+import { envGet } from '../utils/env';
 
 export class CatalogController {
   public readonly router: Router;
@@ -35,20 +36,14 @@ export class CatalogController {
     }
 
     const ctx = contextFromRequestAndResponse(req, res);
-    const { page, search } = this.parseExtra(req);
+    const { skip, search } = this.parseExtra(req);
 
-    this.logger.info(`Catalog "${catalog.id}" page ${page} for ip ${ctx.ip}`, ctx);
+    this.logger.info(`Catalog "${catalog.id}" skip ${skip} for ip ${ctx.ip}`, ctx);
 
     try {
-      const items = catalog.list === 'search'
-        ? search ? await searchTmdbPage(ctx, this.fetcher, type, search, page) : []
-        : await getTmdbCatalogPage(ctx, this.fetcher, type, catalog.list, page);
-
-      const metas = (await Promise.all(items.map(async (item) => {
-        const imdbId = await findImdbId(ctx, this.fetcher, type, item.id);
-
-        return imdbId === undefined ? undefined : toMetaPreview(type, item, imdbId);
-      }))).filter((meta): meta is MetaDetail => meta !== undefined);
+      const metas = envGet('TMDB_ACCESS_TOKEN')
+        ? await this.getTmdbMetas(ctx, type, catalog, skip, search)
+        : await getCinemetaCatalogPage(ctx, this.fetcher, type, catalog.list, skip, search);
 
       res.setHeader('Content-Type', 'application/json');
       res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -59,14 +54,36 @@ export class CatalogController {
     }
   };
 
-  private parseExtra(req: Request): { page: number; search: string | undefined } {
+  private async getTmdbMetas(
+    ctx: ReturnType<typeof contextFromRequestAndResponse>,
+    type: CatalogType,
+    catalog: CatalogDefinition,
+    skip: number,
+    search: string | undefined,
+  ): Promise<MetaDetail[]> {
+    const items = catalog.list === 'search'
+      ? search ? await searchTmdbPage(ctx, this.fetcher, type, search, this.pageFromSkip(skip)) : []
+      : await getTmdbCatalogPage(ctx, this.fetcher, type, catalog.list, this.pageFromSkip(skip));
+
+    return (await Promise.all(items.map(async (item) => {
+      const imdbId = await findImdbId(ctx, this.fetcher, type, item.id);
+
+      return imdbId === undefined ? undefined : toMetaPreview(type, item, imdbId);
+    }))).filter((meta): meta is MetaDetail => meta !== undefined);
+  }
+
+  private pageFromSkip(skip: number): number {
+    return Number.isFinite(skip) ? Math.floor(skip / CATALOG_PAGE_SIZE) + 1 : 1;
+  }
+
+  private parseExtra(req: Request): { skip: number; search: string | undefined } {
     const rawExtra = req.params['extra'];
     const extra = new URLSearchParams(typeof rawExtra === 'string' ? rawExtra : '');
     const search = extra.get('search') ?? this.queryValue(req, 'search');
     const skip = parseInt(extra.get('skip') ?? this.queryValue(req, 'skip') ?? '0', 10);
 
     return {
-      page: Number.isFinite(skip) ? Math.floor(skip / CATALOG_PAGE_SIZE) + 1 : 1,
+      skip: Number.isFinite(skip) ? skip : 0,
       search,
     };
   };
@@ -75,5 +92,5 @@ export class CatalogController {
     const value = req.query[name];
 
     return typeof value === 'string' ? value : undefined;
-  };
+  }
 }
