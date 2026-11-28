@@ -81,7 +81,7 @@ export const getTmdbIdFromImdbId = async (ctx: Context, fetcher: Fetcher, imdbId
     return new TmdbId(286801, imdbId.season - 2, imdbId.episode);
   }
 
-  const type = imdbId.season ? 'tv' : 'movie';
+  const type = imdbId.season !== undefined ? 'tv' : 'movie';
   const key = `${type}:${imdbId.id}`;
   if (imdbTmdbMap.has(key)) {
     return new TmdbId(imdbTmdbMap.get(key) as number, imdbId.season, imdbId.episode);
@@ -101,7 +101,7 @@ export const getTmdbIdFromImdbId = async (ctx: Context, fetcher: Fetcher, imdbId
 
 const tmdbImdbMap = new Map<string, string>();
 export const getImdbIdFromTmdbId = async (ctx: Context, fetcher: Fetcher, tmdbId: TmdbId): Promise<ImdbId> => {
-  const type = tmdbId.season ? 'tv' : 'movie';
+  const type = tmdbId.season !== undefined ? 'tv' : 'movie';
   const key = `${type}:${tmdbId.id}`;
   if (tmdbImdbMap.has(key)) {
     return new ImdbId(tmdbImdbMap.get(key) as string, tmdbId.season, tmdbId.episode);

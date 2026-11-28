@@ -31,6 +31,10 @@ describe('can be created from string', () => {
     expect(tmdbId.toString()).toBe('2085059');
   });
 
+  test('preserves season zero in the serialized ID', () => {
+    expect(TmdbId.fromString('2085059:0:4').toString()).toBe('2085059:0:4');
+  });
+
   test('throws for empty ids', () => {
     expect(() => {
       TmdbId.fromString('');

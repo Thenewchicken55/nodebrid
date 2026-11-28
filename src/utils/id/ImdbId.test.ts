@@ -31,6 +31,10 @@ describe('can be created from string', () => {
     expect(imdbId.toString()).toBe('tt2085059');
   });
 
+  test('preserves season zero in the serialized ID', () => {
+    expect(ImdbId.fromString('tt2085059:0:4').toString()).toBe('tt2085059:0:4');
+  });
+
   test('throws for empty ids', () => {
     expect(() => {
       ImdbId.fromString('');

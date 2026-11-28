@@ -24,7 +24,7 @@ export class TmdbId {
   }
 
   public toString(): string {
-    return this.season ? `${this.id}:${this.season}:${this.episode}` : `${this.id}`;
+    return this.season !== undefined ? `${this.id}:${this.season}:${this.episode}` : `${this.id}`;
   }
 
   public formatSeasonAndEpisode(): string {

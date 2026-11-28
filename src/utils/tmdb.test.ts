@@ -62,6 +62,15 @@ describe('getTmdbIdFromImdbId', () => {
     await expect(getTmdbIdFromImdbId(ctx, fetcher, new ImdbId('tt12345678', 1, 1))).rejects.toThrow('Could not get TMDB ID of IMDb ID "tt12345678"');
   });
 
+  test('uses the series match for a season-zero IMDb episode', async () => {
+    const json = jest.spyOn(fetcher, 'json').mockResolvedValue({ movie_results: [{ id: 2001 }], tv_results: [{ id: 2002 }] });
+    try {
+      await expect(getTmdbIdFromImdbId(ctx, fetcher, new ImdbId('tt8855226', 0, 3))).resolves.toEqual(new TmdbId(2002, 0, 3));
+    } finally {
+      json.mockRestore();
+    }
+  });
+
   test('Monsters: The Lyle and Erik Menendez Story (2024)', async () => {
     expect(await getTmdbIdFromImdbId(ctx, fetcher, new ImdbId('tt13207736', 2, 2))).toStrictEqual(new TmdbId(225634, 1, 2));
   });
@@ -212,5 +221,15 @@ describe('getImdbIdFromTmdbId', () => {
 
   test('throws with invalid tmdb id', async () => {
     await expect(getImdbIdFromTmdbId(ctx, fetcher, new TmdbId(12345678, 1, 1))).rejects.toThrow(Error);
+  });
+
+  test('requests TV external IDs for a season-zero TMDB episode', async () => {
+    const json = jest.spyOn(fetcher, 'json').mockResolvedValue({ imdb_id: 'tt8855226' });
+    try {
+      await expect(getImdbIdFromTmdbId(ctx, fetcher, new TmdbId(2002, 0, 3))).resolves.toEqual(new ImdbId('tt8855226', 0, 3));
+      expect(json.mock.calls[0]?.[1].pathname).toBe('/3/tv/2002/external_ids');
+    } finally {
+      json.mockRestore();
+    }
   });
 });
