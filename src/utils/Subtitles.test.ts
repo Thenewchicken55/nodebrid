@@ -19,7 +19,8 @@ test('normalizes language codes, names and numbered labels while preserving unkn
     { url: url('brazilian'), name: 'Brazilian [CC]' },
     { url: url('english'), label: 'duplicate' },
     { url: url('other'), label: 'TLH' },
-    { url: url('unknown'), label: 'Unknown dialect' },
+    { url: url('unknown'), label: 'Unknown dialect 2' },
+    { url: url('numeric'), label: '42' },
     { url: url('unlabeled') },
     { url: url('bengali'), label: 'Bengali' },
     { url: url('bengali2'), label: 'bn' },
@@ -32,7 +33,7 @@ test('normalizes language codes, names and numbered labels while preserving unkn
   const subtitles = await getStreamSubtitles(tracks);
   expect(subtitles.map(({ url: href, lang }) => [href, lang])).toStrictEqual([
     [url('english'), 'eng'], [url('portuguese'), 'por'], [url('other'), 'tlh'],
-    [url('unknown'), 'Unknown dialect'], [url('unlabeled'), 'und'], [url('bengali'), 'ben'],
+    [url('unknown'), 'Unknown dialect'], [url('numeric'), '42'], [url('unlabeled'), 'und'], [url('bengali'), 'ben'],
     [url('spanish'), 'spa'], [url('finnish'), 'fin'], [url('swedish'), 'swe'], [url('latvian'), 'lav'],
     [url('brazilian'), 'por'], [url('bengali2'), 'ben'],
   ]);
@@ -64,6 +65,17 @@ test('caps probes while prioritizing a track for each language over alternatives
   expect(check).toHaveBeenCalledTimes(24);
   expect(subtitles[1]).toMatchObject({ url: url('polish'), lang: 'pol' });
   expect(subtitles.some(track => track.url === url('en-23'))).toBe(false);
+});
+
+test('counts numbered Danish variants as one language so Spanish gets a probe', async () => {
+  const tracks = Array.from({ length: 25 }, (_, i) => ({ file: url(`dan-${i}`), label: `Danish ${i + 1} [CC]` }));
+  tracks.push({ file: url('spanish'), label: 'Spanish' }, { file: url('da'), label: 'da' });
+
+  const subtitles = await getStreamSubtitles(tracks);
+  expect(check).toHaveBeenCalledTimes(24);
+  expect(subtitles[0]).toMatchObject({ url: url('dan-0'), lang: 'dan' });
+  expect(subtitles[1]).toMatchObject({ url: url('spanish'), lang: 'spa' });
+  expect(subtitles.slice(2).every(track => track.lang === 'dan')).toBe(true);
 });
 
 test('deduplicates subtitle lookups per SDK instance and distinguishes movies and episodes', async () => {

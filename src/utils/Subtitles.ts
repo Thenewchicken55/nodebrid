@@ -11,7 +11,7 @@ export interface SubtitleClient {
 }
 
 const languages = new Map<string, string>([
-  ['bengali', 'ben'], ['bn', 'ben'], ['brazilian', 'por'], ['brazilian portuguese', 'por'],
+  ['bengali', 'ben'], ['bn', 'ben'], ['brazilian', 'por'], ['brazilian portuguese', 'por'], ['da', 'dan'], ['danish', 'dan'],
   ['farsi', 'fas'], ['fi', 'fin'], ['finnish', 'fin'], ['spanish', 'spa'], ['sv', 'swe'], ['swedish', 'swe'],
 ]);
 for (const code of Object.values(CountryCode).filter(code => code !== CountryCode.multi && code !== CountryCode.bl)) {
@@ -21,9 +21,10 @@ for (const code of Object.values(CountryCode).filter(code => code !== CountryCod
 }
 
 const toLanguage = (label: string): string => {
-  const key = label.toLowerCase().replace(/(?:\s*[[(].*|\d+)$/, '').trim().replace(/\s+(?:cc|hi|sdh)$/, '');
+  const base = label.replace(/\s*[[(].*$/, '').replace(/\s+(?:cc|hi|sdh)$/i, '').replace(/\d+$/, '').trim();
+  const key = base.toLowerCase();
   const tonedDown = key.split(/[-_]/)[0] as string;
-  return languages.get(key) ?? languages.get(tonedDown) ?? (/^[a-z]{3}$/.test(tonedDown) ? tonedDown : label);
+  return languages.get(key) ?? languages.get(tonedDown) ?? (/^[a-z]{3}$/.test(tonedDown) ? tonedDown : base || label);
 };
 
 const loadTracks = async (work: () => Promise<SubtitleTrack[]>, signal: AbortSignal): Promise<SubtitleTrack[]> => {
