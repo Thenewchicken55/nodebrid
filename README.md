@@ -116,6 +116,7 @@ Public streaming sites are less consistent than Debrid services. If a movie or e
 - **Native sources:** `4KHDHub`, `HDHub4u`, `VixSrc`, `VidSrc`, `RgShows`, `Kokoshka`, `CineHDPlus`, `Cuevana`, `HomeCine`, `VerHdLink`, `Einschalten`, `KinoGer`, `MegaKino`, `MeineCloud`, `StreamKiste`, `Frembed`, `FrenchCloud`, `Movix`, `Eurostreaming`, `MostraGuarda`
 - **Native extractors:** `DoodStream`, `Dropload`, `Fastream`, `FileLions`, `FileMoon`, `Fsst`, `HubCloud`, `HubDrive`, `KinoGer`, `LuluStream`, `Mixdrop`, `RgShows`, `SaveFiles`, `StreamEmbed`, `Streamtape`, `SuperVideo`, `Uqload`, `Vidora`, `VidSrc`, `VixSrc`, `VOE`, `YouTube`
 - **Vyla pack (optional):** Set `VYLA_TMDB_API_KEY` (TMDB v3 API key) to enable `@vyla-entertainment/sdk` (defaults: `vidlink`, `vidzee`, `netmirror`, `showbox`, `vidapi`; customize via `VYLA_PROVIDERS` or disable with `VYLA_ENABLED=off`). Each enabled Vyla provider gets its own toggle on `/configure`.
+- **Subtitles:** All playable streams can include SRT or WebVTT subtitles that are accessible without playback headers, even when Vyla streams are disabled. Tracks found by title or episode may not match the timing of every release. The title lookup runs alongside stream resolution; if streams are ready first, they can be returned before those tracks are available.
 
 ## Configuration
 

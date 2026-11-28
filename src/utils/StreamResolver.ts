@@ -1,6 +1,6 @@
 import { Mutex } from 'async-mutex';
 import bytes from 'bytes';
-import { ContentType, Stream } from 'stremio-addon-sdk';
+import { ContentType, Stream, Subtitle } from 'stremio-addon-sdk';
 import winston from 'winston';
 import { logErrorAndReturnNiceString } from '../error';
 import { ExtractorRegistry } from '../extractor';
@@ -11,6 +11,7 @@ import { envGetAppName } from './env';
 import { Id } from './id';
 import { flagFromCountryCode } from './language';
 import { getClosestResolution } from './resolution';
+import { getStreamSubtitles, getTitleSubtitles, SubtitleClient } from './Subtitles';
 
 interface ResolveResponse {
   streams: Stream[];
@@ -20,10 +21,12 @@ interface ResolveResponse {
 export class StreamResolver {
   private readonly logger: winston.Logger;
   private readonly extractorRegistry: ExtractorRegistry;
+  private readonly subtitleClient: SubtitleClient | undefined;
 
-  public constructor(logger: winston.Logger, extractorRegistry: ExtractorRegistry) {
+  public constructor(logger: winston.Logger, extractorRegistry: ExtractorRegistry, subtitleClient?: SubtitleClient) {
     this.logger = logger;
     this.extractorRegistry = extractorRegistry;
+    this.subtitleClient = subtitleClient;
   }
 
   public async resolve(ctx: Context, sources: Source[], type: ContentType, id: Id): Promise<ResolveResponse> {
@@ -37,6 +40,14 @@ export class StreamResolver {
           },
         ],
       };
+    }
+
+    let titleSubtitles: Subtitle[] | undefined = [];
+    if (this.subtitleClient) {
+      titleSubtitles = undefined;
+      void getTitleSubtitles(this.subtitleClient, ctx, id).then((tracks) => {
+        titleSubtitles = tracks;
+      });
     }
 
     const streams: Stream[] = [];
@@ -148,38 +159,47 @@ export class StreamResolver {
     const errorCount = urlResults.reduce((count, urlResult) => urlResult.error ? count + 1 : count, sourceErrorCount);
     this.logger.info(`Got ${urlResults.length} url results, including ${errorCount} errors`, ctx);
 
+    const selected = urlResults
+      .filter(urlResult => (!urlResult.error || showErrors(ctx.config)) && !isResolutionExcluded(ctx.config, getClosestResolution(urlResult.meta?.height)))
+      .filter((urlResult, index, self) =>
+        // Remove duplicate URLs
+        index === self.findIndex(t => t.url.href === urlResult.url.href),
+      );
+    const candidates = await Promise.all(selected.map(async urlResult => ({
+      urlResult,
+      nativeSubtitles: urlResult.subtitles ? await getStreamSubtitles(urlResult.subtitles) : [],
+    })));
     streams.push(
-      ...urlResults.filter(urlResult => (!urlResult.error || showErrors(ctx.config)) && !isResolutionExcluded(ctx.config, getClosestResolution(urlResult.meta?.height)))
-        .filter((urlResult, index, self) =>
-          // Remove duplicate URLs
-          index === self.findIndex(t => t.url.href === urlResult.url.href),
-        )
-        .map((urlResult) => {
-          const browserAudioUnsafe = this.hasBrowserUnsafeAudio(urlResult);
+      ...candidates.map(({ urlResult, nativeSubtitles }) => {
+        const browserAudioUnsafe = this.hasBrowserUnsafeAudio(urlResult);
+        const subtitles = urlResult.isExternal || urlResult.error
+          ? []
+          : [...new Map([...(titleSubtitles ?? []), ...nativeSubtitles].map(track => [track.url, track])).values()];
 
-          return {
-            ...this.buildUrl(urlResult),
-            name: this.buildName(ctx, urlResult),
-            title: [
-              this.buildTitle(ctx, urlResult),
-              ...(browserAudioUnsafe ? ['🎧 Lossy surround audio (DD/DTS) may not play in web browsers — use the desktop app for sound.'] : []),
-            ].join('\n'),
-            behaviorHints: {
-              bingeGroup: `nodebrid-${urlResult.meta?.sourceId}-${urlResult.meta?.extractorId}-${urlResult.meta?.countryCodes?.join('_')}`,
-              ...(urlResult.format !== Format.mp4 && { notWebReady: true }),
-              ...(urlResult.requestHeaders !== undefined && {
-                notWebReady: true,
-                proxyHeaders: { request: urlResult.requestHeaders },
-              }),
-              // browsers cannot decode AC3/E-AC3/DTS/TrueHD, so these play silently in the web client
-              ...(browserAudioUnsafe && { notWebReady: true }),
-              ...(urlResult.meta?.bytes && { videoSize: urlResult.meta.bytes }),
-            },
-          };
-        }),
+        return {
+          ...this.buildUrl(urlResult),
+          name: this.buildName(ctx, urlResult),
+          ...(subtitles.length > 0 && { subtitles }),
+          title: [
+            this.buildTitle(ctx, urlResult),
+            ...(browserAudioUnsafe ? ['🎧 Lossy surround audio (DD/DTS) may not play in web browsers — use the desktop app for sound.'] : []),
+          ].join('\n'),
+          behaviorHints: {
+            bingeGroup: `nodebrid-${urlResult.meta?.sourceId}-${urlResult.meta?.extractorId}-${urlResult.meta?.countryCodes?.join('_')}`,
+            ...(urlResult.format !== Format.mp4 && { notWebReady: true }),
+            ...(urlResult.requestHeaders !== undefined && {
+              notWebReady: true,
+              proxyHeaders: { request: urlResult.requestHeaders },
+            }),
+            // browsers cannot decode AC3/E-AC3/DTS/TrueHD, so these play silently in the web client
+            ...(browserAudioUnsafe && { notWebReady: true }),
+            ...(urlResult.meta?.bytes && { videoSize: urlResult.meta.bytes }),
+          },
+        };
+      }),
     );
 
-    const ttl = sourceErrorCount === 0 ? this.determineTtl(urlResults) : undefined;
+    const ttl = sourceErrorCount === 0 && titleSubtitles !== undefined ? this.determineTtl(urlResults) : undefined;
 
     return {
       streams,
@@ -202,6 +222,7 @@ export class StreamResolver {
         ...(resolved.height !== undefined && { height: resolved.height }),
       },
       ...(resolved.requestHeaders !== undefined && { requestHeaders: resolved.requestHeaders }),
+      ...(resolved.subtitles !== undefined && { subtitles: resolved.subtitles }),
     };
   };
 

@@ -15,6 +15,7 @@ import { MeineCloud } from './source/MeineCloud';
 import { MostraGuarda } from './source/MostraGuarda';
 import { createVylaPack, setVylaStatus } from './source/Vyla';
 import { clearCache, contextFromRequestAndResponse, envGet, envIsProd, Fetcher, StreamResolver } from './utils';
+import { createSubtitleClient } from './utils/Subtitles';
 
 if (envIsProd()) {
   console.log = console.warn = console.error = console.info = console.debug = () => { /* disable in favor of logger */ };
@@ -112,7 +113,7 @@ addon.use('/', (new CatalogController(logger, fetcher)).router);
 addon.use('/', (new ConfigureController(sources, extractors)).router);
 addon.use('/', (new ManifestController(sources, extractors)).router);
 
-const streamResolver = new StreamResolver(logger, extractorRegistry);
+const streamResolver = new StreamResolver(logger, extractorRegistry, createSubtitleClient(fetcher));
 addon.use('/', (new StreamController(logger, sources, streamResolver)).router);
 
 addon.use((req: Request, res: Response) => {

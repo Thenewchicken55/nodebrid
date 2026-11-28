@@ -1,9 +1,9 @@
 import { ContentType } from 'stremio-addon-sdk';
 import { NotFoundError } from '../error';
-import { Context, CountryCode, Format } from '../types';
+import { Context, CountryCode, Format, SubtitleTrack } from '../types';
 import { envGet, Fetcher, getTmdbId, Id } from '../utils';
+import { checkVylaPlayback } from '../utils/MediaProbe';
 import { Source, SourceResult } from './Source';
-import { checkVylaPlayback } from './VylaPlayback';
 
 export const DEFAULT_VYLA_PROVIDERS = ['vidlink', 'vidzee', 'netmirror', 'showbox', 'vidapi'];
 
@@ -19,6 +19,7 @@ export interface VylaStream {
   quality?: string;
   type?: string;
   headers?: Record<string, string>;
+  subtitles?: SubtitleTrack[];
 }
 
 export interface VylaClient {
@@ -88,7 +89,7 @@ export class Vyla extends Source {
   private readonly checkPlayback = envGet('VYLA_PLAYBACK_CHECK') !== 'off';
 
   protected override get cacheNamespace(): string {
-    return `${this.id}_playback-v1-${this.checkPlayback}`;
+    return `${this.id}_playback-v3-${this.checkPlayback}`;
   }
 
   public constructor(fetcher: Fetcher, client: VylaClient, provider: VylaProvider) {
@@ -111,10 +112,14 @@ export class Vyla extends Source {
 
     const candidates = 'allUrls' in result ? result.allUrls : [result];
 
-    const results = (await Promise.all(candidates.map(candidate => this.resolveCandidate(candidate))))
-      .filter((candidate): candidate is SourceResult => candidate !== undefined);
+    if (!candidates.length) {
+      return [];
+    }
 
-    if (candidates.length && !results.length) {
+    const checked = await Promise.all(candidates.map(candidate => this.resolveCandidate(candidate)));
+    const results = checked.filter(candidate => candidate !== undefined);
+
+    if (!results.length) {
       throw new Error('No Vyla stream passed playback validation');
     }
 
@@ -143,6 +148,7 @@ export class Vyla extends Source {
         label: stream.server?.trim() || this.provider.label,
         ...(height !== undefined && { height }),
         ...(stream.headers !== undefined && { requestHeaders: stream.headers }),
+        ...(stream.subtitles !== undefined && { subtitles: stream.subtitles }),
       },
     };
   };

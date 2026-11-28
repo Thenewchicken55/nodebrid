@@ -7,6 +7,20 @@ const fetcher = new FetcherMock(`${__dirname}/__fixtures__/tmdb`);
 const ctx = createTestContext();
 
 describe('getTmdbIdFromImdbId', () => {
+  test('caches movie and series matches separately', async () => {
+    const json = jest.spyOn(fetcher, 'json').mockResolvedValue({ movie_results: [{ id: 1001 }], tv_results: [{ id: 1002 }] });
+    const movie = new ImdbId('tt8855223', undefined, undefined);
+    const episode = new ImdbId('tt8855223', 1, 2);
+    try {
+      await expect(getTmdbIdFromImdbId(ctx, fetcher, movie)).resolves.toEqual(new TmdbId(1001, undefined, undefined));
+      await expect(getTmdbIdFromImdbId(ctx, fetcher, episode)).resolves.toEqual(new TmdbId(1002, 1, 2));
+      await expect(getTmdbIdFromImdbId(ctx, fetcher, movie)).resolves.toEqual(new TmdbId(1001, undefined, undefined));
+      expect(json).toHaveBeenCalledTimes(2);
+    } finally {
+      json.mockRestore();
+    }
+  });
+
   test('series', async () => {
     const results = await Promise.all([
       getTmdbIdFromImdbId(ctx, fetcher, new ImdbId('tt2085059', 2, 4)),
@@ -46,6 +60,15 @@ describe('getTmdbIdFromImdbId', () => {
 
   test('throws with invalid imdb id', async () => {
     await expect(getTmdbIdFromImdbId(ctx, fetcher, new ImdbId('tt12345678', 1, 1))).rejects.toThrow('Could not get TMDB ID of IMDb ID "tt12345678"');
+  });
+
+  test('uses the series match for a season-zero IMDb episode', async () => {
+    const json = jest.spyOn(fetcher, 'json').mockResolvedValue({ movie_results: [{ id: 2001 }], tv_results: [{ id: 2002 }] });
+    try {
+      await expect(getTmdbIdFromImdbId(ctx, fetcher, new ImdbId('tt8855226', 0, 3))).resolves.toEqual(new TmdbId(2002, 0, 3));
+    } finally {
+      json.mockRestore();
+    }
   });
 
   test('Monsters: The Lyle and Erik Menendez Story (2024)', async () => {
@@ -142,6 +165,22 @@ describe('catalog pages', () => {
 });
 
 describe('getImdbIdFromTmdbId', () => {
+  test('caches IMDb matches for a shared TMDB movie and series number separately', async () => {
+    const json = jest.spyOn(fetcher, 'json')
+      .mockResolvedValueOnce({ imdb_id: 'tt8855224' })
+      .mockResolvedValueOnce({ imdb_id: 'tt8855225' });
+    const movie = new TmdbId(885522, undefined, undefined);
+    const episode = new TmdbId(885522, 1, 2);
+    try {
+      await expect(getImdbIdFromTmdbId(ctx, fetcher, movie)).resolves.toEqual(new ImdbId('tt8855224', undefined, undefined));
+      await expect(getImdbIdFromTmdbId(ctx, fetcher, episode)).resolves.toEqual(new ImdbId('tt8855225', 1, 2));
+      await expect(getImdbIdFromTmdbId(ctx, fetcher, movie)).resolves.toEqual(new ImdbId('tt8855224', undefined, undefined));
+      expect(json.mock.calls.map(([, url]) => url.pathname)).toEqual(['/3/movie/885522/external_ids', '/3/tv/885522/external_ids']);
+    } finally {
+      json.mockRestore();
+    }
+  });
+
   test('series', async () => {
     const results = await Promise.all([
       getImdbIdFromTmdbId(ctx, fetcher, new TmdbId(42009, 2, 4)),
@@ -182,5 +221,15 @@ describe('getImdbIdFromTmdbId', () => {
 
   test('throws with invalid tmdb id', async () => {
     await expect(getImdbIdFromTmdbId(ctx, fetcher, new TmdbId(12345678, 1, 1))).rejects.toThrow(Error);
+  });
+
+  test('requests TV external IDs for a season-zero TMDB episode', async () => {
+    const json = jest.spyOn(fetcher, 'json').mockResolvedValue({ imdb_id: 'tt8855226' });
+    try {
+      await expect(getImdbIdFromTmdbId(ctx, fetcher, new TmdbId(2002, 0, 3))).resolves.toEqual(new ImdbId('tt8855226', 0, 3));
+      expect(json.mock.calls[0]?.[1].pathname).toBe('/3/tv/2002/external_ids');
+    } finally {
+      json.mockRestore();
+    }
   });
 });

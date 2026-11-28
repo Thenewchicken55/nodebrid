@@ -5,6 +5,7 @@ import { createTestContext } from '../test';
 import { Format } from '../types';
 import { FetcherMock, StreamResolver } from '../utils';
 import { TmdbId } from '../utils/id';
+import { checkSubtitle, checkVylaPlayback } from '../utils/MediaProbe';
 import {
   createVylaPack,
   createVylaSources,
@@ -17,9 +18,7 @@ import {
   VylaSdkLoader,
   VylaStream,
 } from './Vyla';
-import { checkVylaPlayback } from './VylaPlayback';
-
-jest.mock('./VylaPlayback');
+jest.mock('../utils/MediaProbe');
 
 const ctx = createTestContext();
 const fetcher = new FetcherMock('/dev/null');
@@ -195,6 +194,38 @@ describe('Vyla', () => {
 
     await expect(createSource(client).handle(ctx, 'movie', new TmdbId(303, undefined, undefined))).resolves.toStrictEqual([]);
     expect(playbackCheck).not.toHaveBeenCalled();
+  });
+
+  test('publishes shared title subtitles and per-stream subtitles on the matching Stremio streams', async () => {
+    const generalUrl = 'https://cdn.example.com/general.srt';
+    const englishUrl = 'https://cdn.example.com/english.vtt';
+    const deniedUrl = 'https://cdn.example.com/denied.vtt';
+    const getSubtitles = jest.fn(async () => [{ file: generalUrl, label: 'FRA' }]);
+    const client = Object.assign(new MockVylaClient(), { getSubtitles });
+    client.responses.push(
+      { url: 'https://cdn.example.com/a.mp4', subtitles: [
+        { url: englishUrl, language: 'en-US' },
+        { url: generalUrl, language: 'French' },
+        { url: deniedUrl, language: 'de' },
+      ] },
+      { url: 'https://cdn.example.com/b.mp4' },
+    );
+    jest.mocked(checkSubtitle).mockImplementation(async url => url.href !== deniedUrl);
+    const logger = winston.createLogger({ silent: true });
+    const resolver = new StreamResolver(logger, new ExtractorRegistry(logger, []), client);
+    const sources = [createSource(client), createSource(client, PROVIDERS[1])];
+
+    const { streams } = await resolver.resolve(ctx, sources, 'series', new TmdbId(305, 2, 3));
+    expect(getSubtitles).toHaveBeenCalledTimes(1);
+    expect(getSubtitles).toHaveBeenCalledWith(ctx, new TmdbId(305, 2, 3), expect.any(AbortSignal));
+    expect(streams).toHaveLength(2);
+    expect(streams.find(stream => stream.url?.endsWith('a.mp4'))?.subtitles).toEqual([
+      { id: expect.stringMatching(/^[0-9a-f]{64}$/), url: generalUrl, lang: 'fra' },
+      { id: expect.stringMatching(/^[0-9a-f]{64}$/), url: englishUrl, lang: 'eng' },
+    ]);
+    expect(streams.find(stream => stream.url?.endsWith('b.mp4'))?.subtitles).toEqual([
+      { id: expect.stringMatching(/^[0-9a-f]{64}$/), url: generalUrl, lang: 'fra' },
+    ]);
   });
 
   test('allows disabling checks without serving unchecked URLs from cache when checks are reenabled', async () => {

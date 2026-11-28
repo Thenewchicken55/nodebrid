@@ -81,33 +81,35 @@ export const getTmdbIdFromImdbId = async (ctx: Context, fetcher: Fetcher, imdbId
     return new TmdbId(286801, imdbId.season - 2, imdbId.episode);
   }
 
-  if (imdbTmdbMap.has(imdbId.id)) {
-    return new TmdbId(imdbTmdbMap.get(imdbId.id) as number, imdbId.season, imdbId.episode);
+  const type = imdbId.season !== undefined ? 'tv' : 'movie';
+  const key = `${type}:${imdbId.id}`;
+  if (imdbTmdbMap.has(key)) {
+    return new TmdbId(imdbTmdbMap.get(key) as number, imdbId.season, imdbId.episode);
   }
 
   const response = await tmdbFetch(ctx, fetcher, `/find/${imdbId.id}?external_source=imdb_id`) as FindResponsePartial;
 
-  const id = (imdbId.season ? response.tv_results[0] : response.movie_results[0])?.id;
+  const id = (type === 'tv' ? response.tv_results[0] : response.movie_results[0])?.id;
 
   if (!id) {
     throw new NotFoundError(`Could not get TMDB ID of IMDb ID "${imdbId.id}"`);
   }
 
-  imdbTmdbMap.set(imdbId.id, id);
+  imdbTmdbMap.set(key, id);
   return new TmdbId(id, imdbId.season, imdbId.episode);
 };
 
-const tmdbImdbMap = new Map<number, string>();
+const tmdbImdbMap = new Map<string, string>();
 export const getImdbIdFromTmdbId = async (ctx: Context, fetcher: Fetcher, tmdbId: TmdbId): Promise<ImdbId> => {
-  if (tmdbImdbMap.has(tmdbId.id)) {
-    return new ImdbId(tmdbImdbMap.get(tmdbId.id) as string, tmdbId.season, tmdbId.episode);
+  const type = tmdbId.season !== undefined ? 'tv' : 'movie';
+  const key = `${type}:${tmdbId.id}`;
+  if (tmdbImdbMap.has(key)) {
+    return new ImdbId(tmdbImdbMap.get(key) as string, tmdbId.season, tmdbId.episode);
   }
-
-  const type = tmdbId.season ? 'tv' : 'movie';
 
   const response = await tmdbFetch(ctx, fetcher, `/${type}/${tmdbId.id}/external_ids`) as ExternalIdsResponsePartial;
 
-  tmdbImdbMap.set(tmdbId.id, response.imdb_id);
+  tmdbImdbMap.set(key, response.imdb_id);
   return new ImdbId(response.imdb_id, tmdbId.season, tmdbId.episode);
 };
 

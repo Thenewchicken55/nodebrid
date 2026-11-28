@@ -25,16 +25,16 @@ const isPublic = (address: string, family: number): boolean => family === 4
 const publicLookup = async (hostname: string) => {
   const addresses = (await lookup(hostname, { all: true })).filter(({ address, family }) => isPublic(address, family));
   if (!addresses.length) {
-    throw new Error('No public address for Vyla playback check');
+    throw new Error('No public address for media probe');
   }
 
   return addresses;
 };
 
-const readProbe = async (url: URL, headers: InstanceType<typeof AxiosHeaders>, signal: AbortSignal, expectHls: boolean, redirects = 0): Promise<{ url: URL; playlist: string } | undefined> => {
+const readProbe = async (url: URL, headers: InstanceType<typeof AxiosHeaders>, signal: AbortSignal, detectPlaylist: boolean, maxBytes = maxPlaylistBytes, redirects = 0): Promise<{ url: URL; text: string } | undefined> => {
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
   const ipVersion = isIP(hostname);
-  if (!['http:', 'https:'].includes(url.protocol) || (ipVersion !== 0 && !isPublic(hostname, ipVersion))) {
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || (ipVersion !== 0 && !isPublic(hostname, ipVersion))) {
     return;
   }
 
@@ -42,25 +42,25 @@ const readProbe = async (url: URL, headers: InstanceType<typeof AxiosHeaders>, s
   try {
     if ([301, 302, 303, 307, 308].includes(response.status) && response.headers['location'] && redirects < 3) {
       response.data.destroy();
-      return await readProbe(new URL(response.headers['location'], url), headers, signal, expectHls, redirects + 1);
+      return await readProbe(new URL(response.headers['location'], url), headers, signal, detectPlaylist, maxBytes, redirects + 1);
     }
 
     if (![200, 206].includes(response.status) || /^text\/html\b/i.test(String(response.headers['content-type']))) {
       return;
     }
 
-    let playlist = '';
+    let text = '';
     let bytes = 0;
     const decoder = new TextDecoder();
     for await (const chunk of response.data) {
-      const buffer = (chunk as Buffer).subarray(0, maxPlaylistBytes - bytes);
-      playlist += decoder.decode(buffer, { stream: true });
+      const buffer = (chunk as Buffer).subarray(0, maxBytes - bytes);
+      text += decoder.decode(buffer, { stream: true });
       bytes += buffer.length;
 
-      if (!expectHls && playlist.trimStart().length >= 7 && !playlist.trimStart().startsWith('#EXTM3U')) {
-        return { url, playlist: '' };
+      if (detectPlaylist && text.trimStart().length >= 7 && !text.trimStart().startsWith('#EXTM3U')) {
+        return { url, text: '' };
       }
-      if (bytes === maxPlaylistBytes) {
+      if (bytes === maxBytes) {
         break;
       }
     }
@@ -69,10 +69,15 @@ const readProbe = async (url: URL, headers: InstanceType<typeof AxiosHeaders>, s
       return;
     }
 
-    return { url, playlist: playlist.trimStart() };
+    return { url, text: text.trimStart() };
   } finally {
     response.data.destroy();
   }
+};
+
+export const checkSubtitle = async (url: URL, signal: AbortSignal): Promise<boolean> => {
+  const subtitle = await readProbe(url, new AxiosHeaders(), signal, false, 1024);
+  return subtitle !== undefined && (/^WEBVTT(?:\s|$)/.test(subtitle.text) || /^\d+\s*\r?\n\d{2}:\d{2}:\d{2}[,.]\d{3}\s+-->/.test(subtitle.text));
 };
 
 const playlistLines = (playlist: string): string[] => playlist.split(/\r?\n/).map(line => line.trim());
@@ -83,16 +88,16 @@ export const checkVylaPlayback = async (url: URL, format: Format, requestHeaders
   const signal = AbortSignal.timeout(timeoutMs);
   const headers = new AxiosHeaders(requestHeaders);
   const expectHls = format === Format.hls;
-  const root = await readProbe(url, expectHls ? headers : new AxiosHeaders(headers).set('Range', 'bytes=0-4095'), signal, expectHls);
+  const root = await readProbe(url, expectHls ? headers : new AxiosHeaders(headers).set('Range', 'bytes=0-4095'), signal, !expectHls);
   if (!root) {
     return;
   }
 
-  if (!root.playlist.startsWith('#EXTM3U')) {
+  if (!root.text.startsWith('#EXTM3U')) {
     return expectHls ? undefined : Format.mp4;
   }
 
-  const lines = playlistLines(root.playlist);
+  const lines = playlistLines(root.text);
   const variantIndex = lines.findIndex(line => line.startsWith('#EXT-X-STREAM-INF:'));
   const uri = firstUriAfter(lines, variantIndex);
   if (!uri) {
@@ -100,12 +105,12 @@ export const checkVylaPlayback = async (url: URL, format: Format, requestHeaders
   }
 
   if (variantIndex >= 0) {
-    const child = await readProbe(new URL(uri, root.url), headers, signal, true);
-    if (!child?.playlist.startsWith('#EXTM3U')) {
+    const child = await readProbe(new URL(uri, root.url), headers, signal, false);
+    if (!child?.text.startsWith('#EXTM3U')) {
       return;
     }
 
-    const childLines = playlistLines(child.playlist);
+    const childLines = playlistLines(child.text);
     const segmentIndex = childLines.findIndex(line => line.startsWith('#EXTINF:'));
     if (segmentIndex < 0 || !firstUriAfter(childLines, segmentIndex)) {
       return;
