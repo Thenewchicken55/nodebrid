@@ -1,0 +1,27 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`VidKing handle tmdb black mirror s4e2 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "url": "https://www.vidking.net/embed/tv/42009/4/2",
+  },
+]
+`;
+
+exports[`VidKing handle tmdb full metal jacket 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "url": "https://www.vidking.net/embed/movie/887",
+  },
+]
+`;

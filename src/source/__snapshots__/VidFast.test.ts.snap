@@ -1,0 +1,27 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`VidFast handle imdb full metal jacket 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "url": "https://vidfast.vc/movie/tt0093058",
+  },
+]
+`;
+
+exports[`VidFast handle tmdb black mirror s4e2 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "url": "https://vidfast.vc/tv/42009/4/2",
+  },
+]
+`;

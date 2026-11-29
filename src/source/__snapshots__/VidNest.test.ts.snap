@@ -1,0 +1,27 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`VidNest handle imdb full metal jacket 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "url": "https://vidnest.pro/movie/tt0093058",
+  },
+]
+`;
+
+exports[`VidNest handle tmdb black mirror s4e2 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "url": "https://vidnest.pro/tv/42009/4/2",
+  },
+]
+`;

@@ -1,0 +1,27 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`Vidy handle tmdb black mirror s4e2 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "url": "https://vidy.st/tv/42009/4/2",
+  },
+]
+`;
+
+exports[`Vidy handle tmdb full metal jacket 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "url": "https://vidy.st/movie/887",
+  },
+]
+`;

@@ -1,0 +1,27 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`VidLink handle tmdb black mirror s4e2 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "url": "https://vidlink.pro/tv/42009/4/2",
+  },
+]
+`;
+
+exports[`VidLink handle tmdb full metal jacket 1`] = `
+[
+  {
+    "meta": {
+      "countryCodes": [
+        "multi",
+      ],
+    },
+    "url": "https://vidlink.pro/movie/887",
+  },
+]
+`;
