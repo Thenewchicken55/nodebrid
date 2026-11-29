@@ -5,9 +5,12 @@ No Debrid service, no P2P. Self-hosted; the `/configure` page is the landing/ins
 
 ## Environment quirks (important)
 
-- **The Homebrew `node` is broken**: `node` 26.9.0 fails to launch (`libsimdjson.33.dylib`
-  missing after a simdjson upgrade). A working Node 22 lives at `~/.local/node22/bin`.
-  Prefix commands with `PATH=$HOME/.local/node22/bin:$PATH` for `npm`/`jest`/`tsc`/`eslint`.
+- **macOS 13 (Ventura) + Homebrew: no bottles, everything compiles from source.** Homebrew only ships
+  prebuilt bottles for recent macOS releases; Ventura builds everything from source (rust, python, etc.),
+  which takes hours and often fails. For this repo, do NOT rely on brew's node.
+- **Use mise for Node:** Node 22 is installed via mise (`~/.local/bin/mise`). Run commands as
+  `mise exec node@22 -- <command>` or open a new shell (mise is activated in `~/.zshrc`) and use
+  `node`/`npm` directly. The tarball at `~/.local/node22` was removed in favor of mise.
 - **`bun` (1.4.x) works for `bun run build`** but NOT for `npm test`: jest needs the real
   Node runtime because `sqlite3` is a native module.
 - `npm run ci` = lint + analyse + test. `npm run analyse` is `tsc --noEmit`.
@@ -49,6 +52,8 @@ No Debrid service, no P2P. Self-hosted; the `/configure` page is the landing/ins
   decisions (notWebReady, codec hints, sorting) live.
 - `src/source/Vyla.ts` — optional ESM-only provider pack loaded async at boot; needs
   `VYLA_TMDB_API_KEY`. Status surfaces on the configure page via `getVylaStatus()`.
+- Multi-region embed sources (no scraping needed): VidSrc, VixSrc, Vidy, VidLink, VidKing,
+  VidFast, VidCore, VidNest. These construct simple iframe URLs from TMDB/IMDb IDs.
 - Config keys: country codes (`en`, `hi`, `multi`, …) gate sources by `source.countryCodes`;
   `disableSource_<id>`, `disableExtractor_<id>`, `excludeResolution_<r>`, `showErrors`,
   `includeExternalUrls`, `mediaFlowProxyUrl/Password`. Defaults come from `getDefaultConfig()`.
