@@ -100,7 +100,7 @@ exports[`buildManifest default manifest 1`] = `
   "config": [
     {
       "key": "multi",
-      "title": "Multi 🌐 (4KHDHub, HDHub4u, RgShows, VidSrc, VixSrc)",
+      "title": "Multi 🌐 (4KHDHub, HDHub4u, RgShows, VidCore, VidFast, VidKing, VidLink, VidNest, VidSrc, Vidy, VixSrc)",
       "type": "checkbox",
     },
     {
@@ -241,7 +241,7 @@ Configure the add-on for additional languages and sources.
 
 Supported languages: Albanian, German, Castilian Spanish, French, Gujarati, Hindi, Italian, Malayalam, Latin American Spanish, Punjabi, Tamil, Telugu
 
-Supported sources: 4KHDHub, CineHDPlus, Cuevana, Einschalten, Eurostreaming, Frembed, FrenchCloud, HDHub4u, HomeCine, KinoGer, Kokoshka, MegaKino, MeineCloud, MostraGuarda, Movix, RgShows, StreamKiste, VerHdLink, VidSrc, VixSrc
+Supported sources: 4KHDHub, CineHDPlus, Cuevana, Einschalten, Eurostreaming, Frembed, FrenchCloud, HDHub4u, HomeCine, KinoGer, Kokoshka, MegaKino, MeineCloud, MostraGuarda, Movix, RgShows, StreamKiste, VerHdLink, VidCore, VidFast, VidKing, VidLink, VidNest, VidSrc, Vidy, VixSrc
 
 Supported extractors: ",
   "id": "org.nodebrid.addon",
