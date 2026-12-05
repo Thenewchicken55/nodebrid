@@ -42,12 +42,11 @@ export class StreamResolver {
       };
     }
 
-    let titleSubtitles: Subtitle[] | undefined = [];
+    // awaited on purpose: a fire-and-forget lookup loses its race against the stream
+    // resolution and then the streams are returned without any subtitles at all
+    let titleSubtitles: Subtitle[] = [];
     if (this.subtitleClient) {
-      titleSubtitles = undefined;
-      void getTitleSubtitles(this.subtitleClient, ctx, id).then((tracks) => {
-        titleSubtitles = tracks;
-      });
+      titleSubtitles = await getTitleSubtitles(this.subtitleClient, ctx, id);
     }
 
     const streams: Stream[] = [];
@@ -174,7 +173,7 @@ export class StreamResolver {
         const browserAudioUnsafe = this.hasBrowserUnsafeAudio(urlResult);
         const subtitles = urlResult.isExternal || urlResult.error
           ? []
-          : [...new Map([...(titleSubtitles ?? []), ...nativeSubtitles].map(track => [track.url, track])).values()];
+          : [...new Map([...titleSubtitles, ...nativeSubtitles].map(track => [track.url, track])).values()];
 
         return {
           ...this.buildUrl(urlResult),
@@ -199,7 +198,7 @@ export class StreamResolver {
       }),
     );
 
-    const ttl = sourceErrorCount === 0 && titleSubtitles !== undefined ? this.determineTtl(urlResults) : undefined;
+    const ttl = sourceErrorCount === 0 ? this.determineTtl(urlResults) : undefined;
 
     return {
       streams,

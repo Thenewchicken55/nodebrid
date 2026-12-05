@@ -19,7 +19,6 @@ import { FetcherMock } from './FetcherMock';
 import { ImdbId, TmdbId } from './id';
 import * as mediaProbe from './MediaProbe';
 import { StreamResolver } from './StreamResolver';
-import { getTitleSubtitles } from './Subtitles';
 
 const logger = winston.createLogger({ transports: [new winston.transports.Console({ level: 'nope' })] });
 const fetcher = new FetcherMock(`${__dirname}/__fixtures__/StreamResolver`);
@@ -31,12 +30,11 @@ const mostraGuarda = new MostraGuarda(fetcher);
 const vidSrc = new VidSrc();
 
 describe('resolve', () => {
-  test('enriches non-Vyla extracted streams without waiting for a pending title lookup', async () => {
+  test('enriches extracted streams with the title and native subtitles', async () => {
     const titleUrl = 'https://captions.example.com/title.srt';
     const nativeUrl = 'https://captions.example.com/native.vtt';
     const deniedUrl = 'https://captions.example.com/denied.vtt';
-    const titleTracks = Promise.withResolvers<{ file: string; label: string }[]>();
-    const client = { getSubtitles: jest.fn(() => titleTracks.promise) };
+    const client = { getSubtitles: jest.fn(async () => [{ file: titleUrl, label: 'EN' }]) };
     const id = new ImdbId('tt123456789', 1, 2);
 
     class SubtitleSource extends Source {
@@ -73,14 +71,10 @@ describe('resolve', () => {
     try {
       const resolver = new StreamResolver(logger, new ExtractorRegistry(logger, [new SubtitleExtractor(fetcher)]), client);
       const sources = [new SubtitleSource()];
-      const first = await resolver.resolve(ctx, sources, 'series', id);
-      expect(first.ttl).toBeUndefined();
-      expect(first.streams.map(stream => stream.subtitles?.map(track => track.url))).toEqual([[nativeUrl], undefined, undefined]);
+      const { streams, ttl } = await resolver.resolve(ctx, sources, 'series', id);
 
-      titleTracks.resolve([{ file: titleUrl, label: 'EN' }]);
-      await getTitleSubtitles(client, ctx, id);
-      const second = await resolver.resolve(ctx, sources, 'series', id);
-      expect(second.streams.map(stream => stream.subtitles?.map(track => track.url))).toEqual([[titleUrl, nativeUrl], [titleUrl], undefined]);
+      expect(ttl).toBeDefined();
+      expect(streams.map(stream => stream.subtitles?.map(track => track.url))).toEqual([[titleUrl, nativeUrl], [titleUrl], undefined]);
       expect(client.getSubtitles).toHaveBeenCalledTimes(1);
       expect(client.getSubtitles).toHaveBeenCalledWith(ctx, id, expect.any(AbortSignal));
     } finally {
