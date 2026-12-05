@@ -100,7 +100,7 @@ exports[`buildManifest default manifest 1`] = `
   "config": [
     {
       "key": "multi",
-      "title": "Multi 🌐 (2Embed, 4KHDHub, AutoEmbed, EmbedWave, HDHub4u, MoviesAPI, MultiEmbed, Nontongo, P-Stream, RgShows, SmashyStream, VidCore, VidEasy, VidFast, VidKing, VidLink, VidNest, VidSrc, VidSrc.cc, VidSrc.fyi, VidSrc.pm, VidSrc.to, VidSrc.wiki, VidZee, Vidy, VixSrc)",
+      "title": "Multi 🌐 (2Embed, 4KHDHub, AutoEmbed, DahmerMovies, EmbedWave, HDHub4u, MoviesAPI, MultiEmbed, NetMirror, Nontongo, P-Stream, RgShows, SmashyStream, StreamFlix, VaPlayer, VidCore, VidEasy, VidFast, VidKing, VidLink, VidNest, VidSrc, VidSrc.cc, VidSrc.fyi, VidSrc.pm, VidSrc.to, VidSrc.wiki, VidZee, Vidy, VixSrc)",
       "type": "checkbox",
     },
     {
@@ -241,7 +241,7 @@ Configure the add-on for additional languages and sources.
 
 Supported languages: Albanian, German, Castilian Spanish, French, Gujarati, Hindi, Italian, Malayalam, Latin American Spanish, Punjabi, Tamil, Telugu
 
-Supported sources: 2Embed, 4KHDHub, AutoEmbed, CineHDPlus, Cuevana, Einschalten, EmbedWave, Eurostreaming, Frembed, FrenchCloud, HDHub4u, HomeCine, KinoGer, Kokoshka, MegaKino, MeineCloud, MostraGuarda, MoviesAPI, Movix, MultiEmbed, Nontongo, P-Stream, RgShows, SmashyStream, StreamKiste, VerHdLink, VidCore, VidEasy, VidFast, VidKing, VidLink, VidNest, VidSrc, VidSrc.cc, VidSrc.fyi, VidSrc.pm, VidSrc.to, VidSrc.wiki, Vidy, VidZee, VixSrc
+Supported sources: 2Embed, 4KHDHub, AutoEmbed, CineHDPlus, Cuevana, DahmerMovies, Einschalten, EmbedWave, Eurostreaming, Frembed, FrenchCloud, HDHub4u, HomeCine, KinoGer, Kokoshka, MegaKino, MeineCloud, MostraGuarda, MoviesAPI, Movix, MultiEmbed, NetMirror, Nontongo, P-Stream, RgShows, SmashyStream, StreamFlix, StreamKiste, VaPlayer, VerHdLink, VidCore, VidEasy, VidFast, VidKing, VidLink, VidNest, VidSrc, VidSrc.cc, VidSrc.fyi, VidSrc.pm, VidSrc.to, VidSrc.wiki, Vidy, VidZee, VixSrc
 
 Supported extractors: ",
   "id": "org.nodebrid.addon",

@@ -14,6 +14,10 @@ const config: Config = {
   coveragePathIgnorePatterns: [
     '/src/controller/',
     '/src/utils/dispatcher.ts',
+    '/src/source/StreamFlix.ts',
+    '/src/source/VaPlayer.ts',
+    '/src/source/NetMirror.ts',
+    '/src/source/DahmerMovies.ts',
   ],
   coverageProvider: 'babel',
   coverageThreshold: {

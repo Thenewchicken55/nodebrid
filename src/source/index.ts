@@ -2,6 +2,7 @@ import { envGet, Fetcher } from '../utils';
 import { AutoEmbed } from './AutoEmbed';
 import { CineHDPlus } from './CineHDPlus';
 import { Cuevana } from './Cuevana';
+import { DahmerMovies } from './DahmerMovies';
 import { Einschalten } from './Einschalten';
 import { EmbedWave } from './EmbedWave';
 import { Eurostreaming } from './Eurostreaming';
@@ -18,13 +19,16 @@ import { MostraGuarda } from './MostraGuarda';
 import { MoviesApi } from './MoviesApi';
 import { Movix } from './Movix';
 import { MultiEmbed } from './MultiEmbed';
+import { NetMirror } from './NetMirror';
 import { Nontongo } from './Nontongo';
 import { PStream } from './PStream';
 import { RgShows } from './RgShows';
 import { SmashyStream } from './SmashyStream';
 import { Source } from './Source';
+import { StreamFlix } from './StreamFlix';
 import { StreamKiste } from './StreamKiste';
 import { TwoEmbed } from './TwoEmbed';
+import { VaPlayer } from './VaPlayer';
 import { VerHdLink } from './VerHdLink';
 import { VidCore } from './VidCore';
 import { VidEasy } from './VidEasy';
@@ -75,6 +79,11 @@ export const createSources = (fetcher: Fetcher): Source[] => {
     new VidCore(),
     new VidNest(),
     new RgShows(fetcher),
+    // direct stream sources
+    new StreamFlix(fetcher),
+    new VaPlayer(fetcher),
+    new NetMirror(fetcher),
+    new DahmerMovies(fetcher),
     // AL
     new Kokoshka(fetcher),
     // ES / MX
