@@ -95,12 +95,17 @@ export class HDHub4u extends Source {
   };
 
   private readonly handleHubLinks = async (ctx: Context, redirectUrl: URL, refererUrl: URL, meta: Meta): Promise<SourceResult[]> => {
-    const hubLinksUrl = await resolveRedirectUrl(ctx, this.fetcher, redirectUrl);
-    const hubLinksHtml = await this.fetcher.text(ctx, hubLinksUrl, { headers: { Referer: refererUrl.href } });
+    try {
+      const hubLinksUrl = await resolveRedirectUrl(ctx, this.fetcher, redirectUrl);
+      const hubLinksHtml = await this.fetcher.text(ctx, hubLinksUrl, { headers: { Referer: refererUrl.href } });
 
-    return [
-      ...this.extractHubDriveUrlResults(hubLinksHtml, { ...meta, referer: hubLinksUrl.href }),
-    ];
+      return [
+        ...this.extractHubDriveUrlResults(hubLinksHtml, { ...meta, referer: hubLinksUrl.href }),
+      ];
+    } catch {
+      // a single dead mirror link must not discard the file links of the other mirrors
+      return [];
+    }
   };
 
   private readonly extractHubDriveUrlResults = (html: string, meta: Meta): SourceResult[] => {
