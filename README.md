@@ -71,7 +71,10 @@ In the Vercel dashboard (**Settings → Environment Variables**), add your varia
   ```text
   http://127.0.0.1:51546/%7B%22multi%22%3A%22on%22%7D/manifest.json
   ```
-  Always use `127.0.0.1`, **not** `localhost` — `127.0.0.1` is the only host Stremio accepts over plain HTTP.
+  Substitute your own `PORT` for `51546` if you changed it (`51546` is the default), and copy the
+  exact manifest URL shown under the install button on `/configure` so your languages and options
+  are included. Always use `127.0.0.1`, **not** `localhost` — `127.0.0.1` is the only host
+  Stremio accepts over plain HTTP.
 - **Using Stremio on your phone, TV, or Stremio Web:**
   Remote devices and the web app require **HTTPS**. Host the server behind an HTTPS reverse proxy or tunnel (or on Railway/Render/Fly.io/Vercel) and set `PUBLIC_URL=https://your-host` in `.env` so `/configure` generates the right install link. Install the add-on while signed into the same Stremio account across your devices.
 
@@ -84,8 +87,9 @@ Public streaming sites are less consistent than Debrid services. If a movie or e
 1. **Add `TMDB_ACCESS_TOKEN`:** Without it, `4KHDHub`, `VixSrc`, and `RgShows` cannot look up titles.
 2. **Check your language selection on `/configure`:** Sources only run if at least one of their supported languages is enabled (e.g. `multi` for English/multi-language sources).
 3. **Enable `Show Errors` on `/configure`:** Failed sources will appear as informational entries in Stremio so you can see whether a site timed out, returned 403/Cloudflare, or had no match.
-4. **Enable the optional Vyla pack:** Set `VYLA_TMDB_API_KEY` (a TMDB **v3 API key**) to unlock 70+ extra providers from `@vyla-entertainment/sdk`.
-5. **Cloudflare blocks:** Some sites block datacenter IPs or require a browser challenge; set `FLARESOLVERR_ENDPOINT` if you run FlareSolverr.
+4. **Enable `Include external URLs in results` on `/configure`:** Sources such as `VidSrc`, `VidLink`, `2Embed`, `MultiEmbed`, `VidKing`, and `VidFast` only return a player page, not a direct file. Without this option they are silently dropped; with it they appear as `⚠️ external` links that Stremio opens in a browser or web view.
+5. **Enable the optional Vyla pack:** Set `VYLA_TMDB_API_KEY` (a TMDB **v3 API key**) to unlock 70+ extra providers from `@vyla-entertainment/sdk`.
+6. **Cloudflare blocks:** Some sites block datacenter IPs or require a browser challenge; set `FLARESOLVERR_ENDPOINT` if you run FlareSolverr.
 
 ---
 
