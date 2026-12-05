@@ -61,7 +61,8 @@ export class HDHub4u extends Source {
       return [
         ...this.extractHubDriveUrlResults(html, meta),
         ...(await Promise.all(
-          $('a[href*="gadgetsweb"]')
+          $('a[href*="gadgetsweb"], a[href*="?id="]')
+            .filter((_i, el) => /(gadgetsweb|\?id=.*(?:\b\d{3,4}p links\b|\bwatch online\b))/i.test(`${$(el).attr('href')} ${$(el).text()}`))
             .map((_i, el) => this.handleHubLinks(ctx, new URL($(el).attr('href') as string), pageUrl, meta)),
         )).flat(),
       ];

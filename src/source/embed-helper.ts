@@ -6,7 +6,7 @@ const ERROR_BODY_PATTERN = /<title>\s*(?:404|not found|error|just a moment|atten
 
 export const verifyEmbedUrl = async (ctx: Context, fetcher: Fetcher, url: URL): Promise<boolean> => {
   try {
-    const html = await fetcher.text(ctx, url, { timeout: 5000, queueLimit: 1 });
+    const html = await fetcher.text(ctx, url, { timeout: 8000, queueLimit: 1 });
 
     return html.trim().length > 0 && !ERROR_BODY_PATTERN.test(html);
   } catch {

@@ -17,14 +17,14 @@ describe('AutoEmbed', () => {
   test('handle tmdb black mirror s4e2', async () => {
     const streams = await source.handle(ctx, 'series', new TmdbId(42009, 4, 2));
     expect(streams).toStrictEqual([
-      { url: new URL('https://player.autoembed.cc/embed/tv/42009/4/2'), meta: { countryCodes: ['multi'] } },
+      { url: new URL('https://player.autoembed.co/embed/tv/42009/4/2'), meta: { countryCodes: ['multi'] } },
     ]);
   });
 
   test('handle imdb full metal jacket', async () => {
     const streams = await source.handle(ctx, 'movie', new ImdbId('tt0093058', undefined, undefined));
     expect(streams).toStrictEqual([
-      { url: new URL('https://player.autoembed.cc/embed/movie/tt0093058'), meta: { countryCodes: ['multi'] } },
+      { url: new URL('https://player.autoembed.co/embed/movie/tt0093058'), meta: { countryCodes: ['multi'] } },
     ]);
   });
 

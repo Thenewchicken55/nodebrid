@@ -13,7 +13,7 @@ export class AutoEmbed extends Source {
 
   public readonly countryCodes: CountryCode[] = [CountryCode.multi];
 
-  public readonly baseUrl = 'https://player.autoembed.cc';
+  public readonly baseUrl = 'https://player.autoembed.co';
 
   private readonly fetcher: Fetcher;
 
