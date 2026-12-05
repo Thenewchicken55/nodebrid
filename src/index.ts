@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import axios from 'axios';
 import { buildMemoryStorage, setupCache } from 'axios-cache-interceptor';
 import axiosRetry from 'axios-retry';
@@ -16,6 +17,12 @@ import { MostraGuarda } from './source/MostraGuarda';
 import { createVylaPack, setVylaStatus } from './source/Vyla';
 import { clearCache, contextFromRequestAndResponse, envGet, envIsProd, Fetcher, StreamResolver } from './utils';
 import { createSubtitleClient } from './utils/Subtitles';
+
+// the documented `cp .env.example .env` setup has to be loaded, and a value that is
+// already in the environment still wins over the file
+if (!process.env['VERCEL'] && existsSync('.env')) {
+  process.loadEnvFile('.env');
+}
 
 if (envIsProd()) {
   console.log = console.warn = console.error = console.info = console.debug = () => { /* disable in favor of logger */ };
