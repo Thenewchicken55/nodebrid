@@ -29,6 +29,20 @@ describe('embed-helper', () => {
     await expect(verifyEmbedUrl(ctx, fetcher, url)).resolves.toBe(false);
   });
 
+  test('verifyEmbedUrl ignores error text that only appears in player scripts', async () => {
+    const fetcher = new FetcherMock('/dev/null');
+    jest.spyOn(fetcher, 'text').mockResolvedValue('<html><head><title>Player</title></head><body><script>msg(\'Media not found\')</script></body></html>');
+
+    await expect(verifyEmbedUrl(ctx, fetcher, url)).resolves.toBe(true);
+  });
+
+  test('verifyEmbedUrl returns false for a not found heading', async () => {
+    const fetcher = new FetcherMock('/dev/null');
+    jest.spyOn(fetcher, 'text').mockResolvedValue('<html><body><h1>Video not found</h1></body></html>');
+
+    await expect(verifyEmbedUrl(ctx, fetcher, url)).resolves.toBe(false);
+  });
+
   test('verifyEmbedUrl returns false when fetcher throws', async () => {
     const fetcher = new FetcherMock('/dev/null');
     jest.spyOn(fetcher, 'text').mockRejectedValue(new Error('Network error'));
