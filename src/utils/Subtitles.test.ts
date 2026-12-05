@@ -28,6 +28,9 @@ test('combines IMDb and matching TMDB catalogs for an episode, then validates ea
   const download = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     switch (String(input)) {
       case 'https://opensubtitles-v3.strem.io/subtitles/series/tt13207736:2:3.json':
+      case 'https://opensubtitles-v3.strem.io/subtitles/series/tt13207736:23.json':
+      case 'https://opensubtitles-v3.strem.io/subtitles/series/tt13207736:S02E03.json':
+      case 'https://opensubtitles-v3.strem.io/subtitles/series/tt13207736:3.json':
         return Response.json({ subtitles: [{ url: url('shared'), lang: 'eng' }] });
       case 'https://sub.vdrk.site/v2/tv/225634/1/3':
         return Response.json([{ file: url('shared'), label: 'English' }, { file: url('tmdb-only'), label: 'Spanish' }]);
@@ -46,6 +49,9 @@ test('combines IMDb and matching TMDB catalogs for an episode, then validates ea
     'https://sub.vdrk.site/v1/tv/tt13207736/2/3',
     'https://sub.vdrk.site/v2/tv/tt13207736/2/3',
     'https://opensubtitles-v3.strem.io/subtitles/series/tt13207736:2:3.json',
+    'https://opensubtitles-v3.strem.io/subtitles/series/tt13207736:23.json',
+    'https://opensubtitles-v3.strem.io/subtitles/series/tt13207736:S02E03.json',
+    'https://opensubtitles-v3.strem.io/subtitles/series/tt13207736:3.json',
     'https://sub.vdrk.site/v1/tv/225634/1/3',
     'https://sub.vdrk.site/v2/tv/225634/1/3',
   ]);

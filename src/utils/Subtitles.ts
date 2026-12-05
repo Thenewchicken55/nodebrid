@@ -37,6 +37,19 @@ const lookupTracks = async (id: Id, signal: AbortSignal): Promise<SubtitleTrack[
   if (id instanceof ImdbId) {
     const name = isEpisode ? `series/${id.id}:${id.season}:${id.episode}` : `movie/${id.id}`;
     requests.push(fetchTracks(`https://opensubtitles-v3.strem.io/subtitles/${name}.json`, signal));
+
+    // For anime, also try absolute episode numbering and alternative formats
+    if (isEpisode) {
+      const absoluteEpisode = (id.season - 1) * 20 + id.episode; // Rough estimate for absolute numbering
+      const alternativePaths = [
+        `series/${id.id}:${absoluteEpisode}`,
+        `series/${id.id}:S${String(id.season).padStart(2, '0')}E${String(id.episode).padStart(2, '0')}`,
+        `series/${id.id}:${id.episode}`, // Absolute episode only
+      ];
+      for (const altPath of alternativePaths) {
+        requests.push(fetchTracks(`https://opensubtitles-v3.strem.io/subtitles/${altPath}.json`, signal));
+      }
+    }
   }
 
   return (await Promise.all(requests)).flat();
