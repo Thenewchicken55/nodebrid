@@ -22,9 +22,15 @@ export interface SourceResult {
 const sourceResultCache = new Cacheable({
   nonBlocking: true,
   primary: new Keyv({ store: new CacheableMemory({ lruSize: 1024 }) }),
-  secondary: createKeyvSqlite('source-cache-v2'),
+  secondary: createKeyvSqlite('source-cache-v3'),
   stats: true,
 });
+
+export const sourceResultCacheTtl = (sourceResults: SourceResult[], ttl: number): number => {
+  // an empty result can also mean that a single per-request fetch failed and was silently
+  // swallowed, so keep it only briefly instead of hiding a title's links for the full ttl
+  return sourceResults.length > 0 ? ttl : 15 * 60 * 1000;
+};
 
 export abstract class Source {
   public abstract readonly id: string;
@@ -72,7 +78,7 @@ export abstract class Source {
         }
       }
 
-      await sourceResultCache.set<SourceResult[]>(cacheKey, sourceResults, this.ttl);
+      await sourceResultCache.set<SourceResult[]>(cacheKey, sourceResults, sourceResultCacheTtl(sourceResults, this.ttl));
     }
 
     if (this.countryCodes.includes(CountryCode.multi)) {

@@ -31,17 +31,14 @@ import { TwoEmbed } from './TwoEmbed';
 import { VaPlayer } from './VaPlayer';
 import { VerHdLink } from './VerHdLink';
 import { VidCore } from './VidCore';
-import { VidEasy } from './VidEasy';
 import { VidFast } from './VidFast';
 import { VidKing } from './VidKing';
 import { VidLink } from './VidLink';
 import { VidNest } from './VidNest';
 import { VidSrc } from './VidSrc';
-import { VidSrcCc } from './VidSrcCc';
 import { VidSrcFyi } from './VidSrcFyi';
 import { VidSrcPm } from './VidSrcPm';
 import { VidSrcTo } from './VidSrcTo';
-import { VidSrcWiki } from './VidSrcWiki';
 import { Vidy } from './Vidy';
 import { VidZee } from './VidZee';
 import { VixSrc } from './VixSrc';
@@ -60,8 +57,6 @@ export const createSources = (fetcher: Fetcher): Source[] => {
     new VidSrcFyi(fetcher),
     new VidSrcPm(fetcher),
     new VidSrcTo(fetcher),
-    new VidSrcCc(fetcher),
-    new VidSrcWiki(fetcher),
     new VidZee(fetcher),
     new EmbedWave(fetcher),
     new MultiEmbed(fetcher),
@@ -69,7 +64,6 @@ export const createSources = (fetcher: Fetcher): Source[] => {
     new AutoEmbed(fetcher),
     new SmashyStream(fetcher),
     new PStream(fetcher),
-    new VidEasy(fetcher),
     new Nontongo(fetcher),
     new MoviesApi(fetcher),
     new Vidy(),

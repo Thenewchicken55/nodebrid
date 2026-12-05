@@ -59,13 +59,13 @@ These providers follow the same pattern as existing VidSrc/VidLink sources - con
 #### 6. Additional VidSrc Mirrors
 - **vidsrc.pm** - `/embed/movie/{id}` / `/embed/tv/{id}/{s}/{e}`
 - **vidsrc.to** - `/embed/movie/{id}` / `/embed/tv/{id}/{s}/{e}`
-- **vidsrc.cc** - `/v2/embed/movie/{id}` / `/v2/embed/tv/{id}/{s}/{e}`
-- **vidsrc.wiki** - Reported as ad-free
-- **Notes:** Different domains may have different availability/ads
-- **Status:** Mirrors, availability varies by region
+- **vidsrc.cc** - Dead: the host accepts connections but never answers
+- **vidsrc.wiki** - Dead: the domain no longer resolves
+- **Notes:** The remaining mirrors still rotate their domains
+- **Status:** vidsrc.pm and vidsrc.to are active
 
 #### 7. AutoEmbed
-- **URL:** `https://player.autoembed.cc`
+- **URL:** `https://player.autoembed.co`
 - **Pattern:** `/embed/movie/{id}` / `/embed/tv/{id}/{season}/{episode}`
 - **Notes:** Asian-friendly content, multi-language soft subtitles
 - **Status:** Active
@@ -86,7 +86,7 @@ These providers follow the same pattern as existing VidSrc/VidLink sources - con
 - **URL:** `https://player.videasy.net`
 - **Pattern:** `/movie/{id}` / `/tv/{id}/{season}/{episode}`
 - **Notes:** 10-server parallel scraper via enc-dec.app decrypt relay
-- **Status:** Active
+- **Status:** Dead: redirects to `player.videasy.to`, which no longer resolves
 
 #### 11. Nontongo
 - **URL:** `https://nontongo.win`
